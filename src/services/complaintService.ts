@@ -13,6 +13,8 @@ import type {
   HotspotMetrics,
   OfficialComplaintMessage,
   ComplaintAssociatedDepartment,
+  DepartmentChatGroup,
+  EligibleGroupStaffResponse,
 } from '../types';
 import { fetchApi } from './api';
 import { INITIAL_COMPLAINTS } from '../mock/complaints';
@@ -879,4 +881,79 @@ export async function fetchLegacyMessagesApi(
     console.warn(`Failed to fetch legacy messages for complaint ${complaintId}:`, err.message);
     return [];
   }
+}
+
+// ─── Cross-Department Internal Group Chat APIs ─────────────────────────────
+
+export async function fetchEligibleGroupStaffApi(
+  complaintId: string
+): Promise<EligibleGroupStaffResponse> {
+  const cleanId = encodeURIComponent(complaintId.trim());
+  return fetchApi<EligibleGroupStaffResponse>(`/complaints/${cleanId}/chat-groups/eligible-staff`);
+}
+
+export async function fetchComplaintChatGroupsApi(
+  complaintId: string
+): Promise<DepartmentChatGroup[]> {
+  const cleanId = encodeURIComponent(complaintId.trim());
+  const res = await fetchApi<DepartmentChatGroup[]>(`/complaints/${cleanId}/chat-groups`);
+  return Array.isArray(res) ? res : [];
+}
+
+export async function createComplaintChatGroupApi(
+  complaintId: string,
+  payload: { groupName: string; memberIds: string[] }
+): Promise<DepartmentChatGroup> {
+  const cleanId = encodeURIComponent(complaintId.trim());
+  return fetchApi<DepartmentChatGroup>(`/complaints/${cleanId}/chat-groups`, {
+    method: 'POST',
+    body: JSON.stringify({
+      groupName: payload.groupName.trim(),
+      memberIds: payload.memberIds,
+    }),
+  });
+}
+
+export async function fetchGroupMessagesApi(
+  complaintId: string,
+  groupId: string,
+  options: { page?: number; limit?: number } = {}
+): Promise<OfficialComplaintMessage[]> {
+  const cleanComplaintId = encodeURIComponent(complaintId.trim());
+  const cleanGroupId = encodeURIComponent(groupId.trim());
+
+  const queryParams = new URLSearchParams();
+  if (options.page) queryParams.set('page', String(options.page));
+  if (options.limit) queryParams.set('limit', String(options.limit));
+
+  const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';
+  const res = await fetchApi<OfficialComplaintMessage[]>(
+    `/complaints/${cleanComplaintId}/chat-groups/${cleanGroupId}/messages${queryString}`
+  );
+  return Array.isArray(res) ? res : [];
+}
+
+export async function sendGroupMessageApi(
+  complaintId: string,
+  groupId: string,
+  payload: {
+    message: string;
+    attachments?: string[];
+  }
+): Promise<OfficialComplaintMessage> {
+  const cleanComplaintId = encodeURIComponent(complaintId.trim());
+  const cleanGroupId = encodeURIComponent(groupId.trim());
+
+  return fetchApi<OfficialComplaintMessage>(
+    `/complaints/${cleanComplaintId}/chat-groups/${cleanGroupId}/messages`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        message: payload.message.trim(),
+        attachments: payload.attachments || [],
+        isInternal: true,
+        messageType: 'internal_staff_note',
+      }),
+    }
+  );
 }

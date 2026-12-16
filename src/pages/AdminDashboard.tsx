@@ -48,8 +48,12 @@ import {
   BookOpen,
   LogOut,
   MessageSquare,
+  Megaphone,
+  UserCheck,
 } from 'lucide-react';
-import { AdminOfficialChatModal } from '../components/admin/AdminOfficialChatModal';
+import { AdminSupervisorChatPanel } from '../components/admin/AdminSupervisorChatPanel';
+import { AnnouncementManagementPanel } from '../components/admin/AnnouncementManagementPanel';
+import { fetchAdminSupervisorThreadsApi } from '../services/adminCommunicationService';
 import {
   AreaChart,
   Area,
@@ -68,6 +72,8 @@ import {
 export type AdminTab =
   | 'overview'
   | 'complaints'
+  | 'supervisor-chat'
+  | 'announcements'
   | 'ai-insights'
   | 'hotspot-map'
   | 'departments'
@@ -95,12 +101,22 @@ export const AdminDashboard: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [selectedComplaintForAssign, setSelectedComplaintForAssign] = useState<Complaint | null>(null);
-  const [selectedComplaintForChat, setSelectedComplaintForChat] = useState<Complaint | null>(null);
-  const [isChatModalOpen, setIsChatModalOpen] = useState(false);
+  const [supervisorChatTargetDept, setSupervisorChatTargetDept] = useState<string | null>(null);
+  const [supervisorChatTargetComplaint, setSupervisorChatTargetComplaint] = useState<string | null>(null);
+  const [supervisorUnreadCount, setSupervisorUnreadCount] = useState<number>(0);
 
-  const handleOpenChatModal = (complaint: Complaint) => {
-    setSelectedComplaintForChat(complaint);
-    setIsChatModalOpen(true);
+  React.useEffect(() => {
+    fetchAdminSupervisorThreadsApi()
+      .then((list) => {
+        setSupervisorUnreadCount(list.reduce((sum, item) => sum + (item.unreadCount || 0), 0));
+      })
+      .catch(() => {});
+  }, [user?.id]);
+
+  const handleFollowUpSupervisor = (complaint: Complaint) => {
+    setSupervisorChatTargetDept(complaint.department || null);
+    setSupervisorChatTargetComplaint(complaint.id);
+    setActiveTab('supervisor-chat');
   };
   const [focusedMapComplaint, setFocusedMapComplaint] = useState<Complaint | null>(null);
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
@@ -492,6 +508,41 @@ export const AdminDashboard: React.FC = () => {
               </span>
             </button>
 
+            {/* 2A. Admin–Supervisor 1-to-1 Internal Communication */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('supervisor-chat')}
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition cursor-pointer ${
+                activeTab === 'supervisor-chat'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <UserCheck className="w-4 h-4 text-indigo-300" />
+                <span>Supervisor Chat</span>
+              </div>
+              {supervisorUnreadCount > 0 && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                  {supervisorUnreadCount}
+                </span>
+              )}
+            </button>
+
+            {/* 2B. Public Citizen Announcements (Separate from Chat) */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('announcements')}
+              className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl transition cursor-pointer ${
+                activeTab === 'announcements'
+                  ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <Megaphone className="w-4 h-4 text-amber-400" />
+              <span>Announcements</span>
+            </button>
+
             {/* 3. AI Insights */}
             <button
               type="button"
@@ -618,10 +669,13 @@ export const AdminDashboard: React.FC = () => {
             <h1 className="text-xl font-black text-slate-900 tracking-tight mt-1">
               {activeTab === 'overview' && 'Administrative Overview'}
               {activeTab === 'complaints' && 'Complaint Management'}
+              {activeTab === 'supervisor-chat' && 'Admin–Supervisor Communication'}
+              {activeTab === 'announcements' && 'Public Announcement Management'}
               {activeTab === 'ai-insights' && 'AI Analytics'}
               {activeTab === 'hotspot-map' && 'Hotspot Map (DBSCAN)'}
               {activeTab === 'departments' && 'Department Overview'}
               {activeTab === 'escalations' && 'Escalation & SLA Monitoring'}
+              {activeTab === 'knowledge' && 'Knowledge & Municipal SOPs'}
             </h1>
           </div>
 
@@ -872,12 +926,12 @@ export const AdminDashboard: React.FC = () => {
                           <td className="py-3 text-right space-x-1.5">
                             <button
                               type="button"
-                              onClick={() => handleOpenChatModal(comp)}
+                              onClick={() => handleFollowUpSupervisor(comp)}
                               className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl transition cursor-pointer text-xs border border-indigo-200 inline-flex items-center gap-1"
-                              title="Department Oversight Chat"
+                              title="Message Department Supervisor Privately"
                             >
                               <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />
-                              <span>Chat</span>
+                              <span>Supervisor</span>
                             </button>
                             <button
                               type="button"
@@ -1100,12 +1154,12 @@ export const AdminDashboard: React.FC = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleOpenChatModal(comp)}
+                              onClick={() => handleFollowUpSupervisor(comp)}
                               className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl transition cursor-pointer text-xs border border-indigo-200 inline-flex items-center gap-1"
-                              title="Open Department Oversight Chat"
+                              title="Message Department Supervisor Privately"
                             >
                               <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />
-                              <span>Chat</span>
+                              <span>Supervisor</span>
                             </button>
                             <button
                               type="button"
@@ -1151,6 +1205,23 @@ export const AdminDashboard: React.FC = () => {
               )}
             </div>
           )}
+
+          {/* ==================================================== */}
+          {/* TAB 2A: ADMIN–SUPERVISOR COMMUNICATION (INTERNAL)    */}
+          {/* ==================================================== */}
+          {activeTab === 'supervisor-chat' && (
+            <AdminSupervisorChatPanel
+              mode="admin"
+              initialDepartmentName={supervisorChatTargetDept}
+              initialComplaintRef={supervisorChatTargetComplaint}
+              onUnreadCountChange={setSupervisorUnreadCount}
+            />
+          )}
+
+          {/* ==================================================== */}
+          {/* TAB 2B: PUBLIC ANNOUNCEMENT MANAGEMENT               */}
+          {/* ==================================================== */}
+          {activeTab === 'announcements' && <AnnouncementManagementPanel />}
 
           {/* ==================================================== */}
           {/* TAB 3: AI INSIGHTS                                  */}
@@ -1672,18 +1743,6 @@ export const AdminDashboard: React.FC = () => {
           onAssign={handleAssignSubmit}
           onEscalate={handleEscalateSubmit}
           onApproveRouting={handleApproveRouting}
-        />
-      )}
-
-      {/* Official Citizen-Department Oversight Chat Modal */}
-      {isChatModalOpen && selectedComplaintForChat && (
-        <AdminOfficialChatModal
-          isOpen={isChatModalOpen}
-          complaint={selectedComplaintForChat}
-          onClose={() => {
-            setIsChatModalOpen(false);
-            setSelectedComplaintForChat(null);
-          }}
         />
       )}
 

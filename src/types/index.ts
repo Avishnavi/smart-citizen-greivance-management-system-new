@@ -350,6 +350,8 @@ export interface OfficialComplaintMessage {
   _id: string;
   complaintId: string;
   taskId?: string | null;
+  groupId?: string | null;
+  conversationType?: 'department' | 'task' | 'group' | null;
   departmentId?: string | null;
   departmentName?: string;
   senderId: string;
@@ -359,6 +361,121 @@ export interface OfficialComplaintMessage {
   message: string;
   attachments?: string[];
   isInternal: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GroupChatDepartmentSummary {
+  departmentId: string;
+  departmentName: string;
+  code?: string;
+  isPrimary?: boolean;
+}
+
+export interface GroupChatParticipant {
+  _id: string;
+  name: string;
+  role: 'department_supervisor' | 'department_employee' | 'central_admin';
+  departmentId?: string | null;
+  departmentName?: string;
+  designation?: string;
+}
+
+export interface DepartmentChatGroup {
+  _id: string;
+  complaintId: string;
+  groupName: string;
+  createdBy: string;
+  createdByName?: string;
+  createdByDepartmentId: string;
+  participatingDepartmentIds: string[];
+  participatingDepartments: GroupChatDepartmentSummary[];
+  memberIds: string[];
+  participants: GroupChatParticipant[];
+  participantCount: number;
+  isInternal: boolean;
+  status: 'active' | 'archived';
+  messageCount: number;
+  lastMessageAt?: string | null;
+  lastMessageSnippet?: string;
+  lastMessageByName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EligibleGroupStaffResponse {
+  complaintId: string;
+  isMultiDepartment: boolean;
+  departments: GroupChatDepartmentSummary[];
+  eligibleStaff: GroupChatParticipant[];
+}
+
+export interface AdminSupervisorThreadSummary {
+  supervisorId?: string;
+  adminId?: string;
+  name?: string;
+  adminName?: string;
+  designation?: string;
+  adminDesignation?: string;
+  employeeId?: string;
+  departmentId?: string;
+  departmentName?: string;
+  departmentCode?: string;
+  unreadCount: number;
+  lastMessageSnippet?: string;
+  lastMessageAt?: string | null;
+  lastMessageBy?: string;
+}
+
+export interface AdminSupervisorMessage {
+  _id: string;
+  adminId: string;
+  supervisorId: string;
+  departmentId: string;
+  departmentName?: string;
+  complaintId?: string | null;
+  senderId: string;
+  senderName: string;
+  senderRole: 'central_admin' | 'department_supervisor';
+  message: string;
+  attachments?: string[];
+  isInternal: boolean;
+  readByAdmin: boolean;
+  readBySupervisor: boolean;
+  readAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MunicipalAnnouncement {
+  _id: string;
+  title: string;
+  description: string;
+  audienceType: 'all_citizens' | 'department' | 'area';
+  targetDepartmentId?: string | null;
+  targetDepartmentName?: string;
+  targetArea?: string;
+  severity: 'info' | 'warning' | 'urgent';
+  publishAt: string;
+  expiresAt?: string | null;
+  isActive: boolean;
+  approvalStatus: 'pending_approval' | 'approved' | 'rejected';
+  lifecycleStatus:
+    | 'published'
+    | 'scheduled'
+    | 'expired'
+    | 'deactivated'
+    | 'pending_approval'
+    | 'rejected';
+  createdBy: string;
+  createdByName?: string;
+  submittedByRole?: 'central_admin' | 'department_supervisor';
+  submittedByDepartmentId?: string | null;
+  submittedByDepartmentName?: string;
+  reviewedBy?: string | null;
+  reviewedByName?: string;
+  reviewedAt?: string | null;
+  rejectionReason?: string;
   createdAt: string;
   updatedAt: string;
 }

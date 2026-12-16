@@ -44,3 +44,15 @@ server/.env.*.local
 
 # Legacy Nested Project Directory
 Smart-citizen-greivance-management-system-main/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Temporary verification, browser profiles & backups
+tmp/
+chrome_*_profile/
+*.bak
+
+# Unreviewed external dataset pilot workbooks
+language-id-model/data/external/annotation/*.xlsx

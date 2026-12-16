@@ -24,6 +24,8 @@ const notificationsRouter = require('./routes/notifications');
 const aiRouter = require('./routes/ai');
 const locationRouter = require('./routes/location');
 const knowledgeRouter = require('./routes/knowledge');
+const adminSupervisorChatRouter = require('./routes/adminSupervisorChat');
+const announcementsRouter = require('./routes/announcements');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -87,6 +89,8 @@ app.use('/api/notifications', notificationsRouter);
 app.use('/api/ai', aiRouter);
 app.use('/api/location', locationRouter);
 app.use('/api/knowledge', knowledgeRouter);
+app.use('/api/admin-supervisor-chat', adminSupervisorChatRouter);
+app.use('/api/announcements', announcementsRouter);
 
 // 404 Route
 app.use('*', (req, res) => {

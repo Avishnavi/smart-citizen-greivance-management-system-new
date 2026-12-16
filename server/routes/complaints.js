@@ -151,20 +151,24 @@ router.get(
   complaintController.getComplaintKnowledge
 );
 
-// ─── Official Department Chat Endpoints ─────────────────────────────────────
+// ─── Official Department Chat Endpoints (Staff & Admin Oversight Only) ───────
 
-// GET /api/complaints/:id/departments (List associated departments for chat)
+const CHAT_STAFF_ROLES = ['central_admin', 'department_supervisor', 'department_employee'];
+
+// GET /api/complaints/:id/departments (List authorized departments for internal chat)
 router.get(
   '/:id/departments',
   authenticateToken,
+  requireRole(CHAT_STAFF_ROLES),
   [param('id').trim().notEmpty().withMessage('Complaint ID is required'), validateRequest],
   chatController.getComplaintDepartments
 );
 
-// GET /api/complaints/:id/departments/:deptId/messages (Get department conversation)
+// GET /api/complaints/:id/departments/:deptId/messages (Get internal department conversation)
 router.get(
   '/:id/departments/:deptId/messages',
   authenticateToken,
+  requireRole(CHAT_STAFF_ROLES),
   [
     param('id').trim().notEmpty().withMessage('Complaint ID is required'),
     param('deptId').trim().notEmpty().withMessage('Department ID is required'),
@@ -173,10 +177,11 @@ router.get(
   chatController.getDepartmentMessages
 );
 
-// POST /api/complaints/:id/departments/:deptId/messages (Send department message/internal note)
+// POST /api/complaints/:id/departments/:deptId/messages (Send internal department message/directive)
 router.post(
   '/:id/departments/:deptId/messages',
   authenticateToken,
+  requireRole(CHAT_STAFF_ROLES),
   [
     param('id').trim().notEmpty().withMessage('Complaint ID is required'),
     param('deptId').trim().notEmpty().withMessage('Department ID is required'),
@@ -186,12 +191,74 @@ router.post(
   chatController.postDepartmentMessage
 );
 
-// GET /api/complaints/:id/messages (General & Legacy complaint messages)
+// GET /api/complaints/:id/messages (Scoped department messages & Admin historical view)
 router.get(
   '/:id/messages',
   authenticateToken,
+  requireRole(CHAT_STAFF_ROLES),
   [param('id').trim().notEmpty().withMessage('Complaint ID is required'), validateRequest],
   chatController.getComplaintMessages
+);
+
+// ─── Cross-Department Group Chat Endpoints (Internal Staff Only) ────────────
+
+// GET /api/complaints/:id/chat-groups/eligible-staff (Supervisor retrieves complaint-associated staff)
+router.get(
+  '/:id/chat-groups/eligible-staff',
+  authenticateToken,
+  requireRole(['department_supervisor']),
+  [param('id').trim().notEmpty().withMessage('Complaint ID is required'), validateRequest],
+  chatController.getEligibleGroupStaff
+);
+
+// GET /api/complaints/:id/chat-groups (List authorized cross-department groups)
+router.get(
+  '/:id/chat-groups',
+  authenticateToken,
+  requireRole(CHAT_STAFF_ROLES),
+  [param('id').trim().notEmpty().withMessage('Complaint ID is required'), validateRequest],
+  chatController.getComplaintChatGroups
+);
+
+// POST /api/complaints/:id/chat-groups (Supervisor creates cross-department group)
+router.post(
+  '/:id/chat-groups',
+  authenticateToken,
+  requireRole(['department_supervisor']),
+  [
+    param('id').trim().notEmpty().withMessage('Complaint ID is required'),
+    body('groupName').trim().notEmpty().withMessage('Group name is required'),
+    body('memberIds').isArray().withMessage('memberIds must be an array'),
+    validateRequest,
+  ],
+  chatController.createComplaintChatGroup
+);
+
+// GET /api/complaints/:id/chat-groups/:groupId/messages (Retrieve group messages)
+router.get(
+  '/:id/chat-groups/:groupId/messages',
+  authenticateToken,
+  requireRole(CHAT_STAFF_ROLES),
+  [
+    param('id').trim().notEmpty().withMessage('Complaint ID is required'),
+    param('groupId').trim().notEmpty().withMessage('Group ID is required'),
+    validateRequest,
+  ],
+  chatController.getGroupMessages
+);
+
+// POST /api/complaints/:id/chat-groups/:groupId/messages (Send internal group message)
+router.post(
+  '/:id/chat-groups/:groupId/messages',
+  authenticateToken,
+  requireRole(CHAT_STAFF_ROLES),
+  [
+    param('id').trim().notEmpty().withMessage('Complaint ID is required'),
+    param('groupId').trim().notEmpty().withMessage('Group ID is required'),
+    body('message').trim().notEmpty().withMessage('Message text is required'),
+    validateRequest,
+  ],
+  chatController.postGroupMessage
 );
 
 module.exports = router;

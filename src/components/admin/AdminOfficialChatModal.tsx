@@ -14,7 +14,6 @@ import { formatDateTime } from '../../utils/dateUtils';
 import { useAuth } from '../../context/AuthContext';
 import {
   MessageSquare,
-  Send,
   Building2,
   Paperclip,
   AlertCircle,
@@ -23,7 +22,6 @@ import {
   User,
   ExternalLink,
   Lock,
-  Eye,
   X,
   Clock,
   Layers,
@@ -60,8 +58,7 @@ export const AdminOfficialChatModal: React.FC<AdminOfficialChatModalProps> = ({
   const [messageError, setMessageError] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<'all' | 'public' | 'internal'>('all');
 
-  // Send input state
-  const [isInternalMode, setIsInternalMode] = useState<boolean>(false);
+  // Strictly internal administrative directive state (public chat removed in Stage 4)
   const [inputText, setInputText] = useState<string>('');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -171,7 +168,8 @@ export const AdminOfficialChatModal: React.FC<AdminOfficialChatModalProps> = ({
 
       const created = await sendDepartmentMessageApi(complaintId, selectedDeptId, {
         message: inputText.trim(),
-        isInternal: isInternalMode,
+        isInternal: true,
+        messageType: 'internal_staff_note',
         taskId: activeTaskId,
         attachments: attachments.length > 0 ? attachments : undefined,
       });
@@ -399,8 +397,8 @@ export const AdminOfficialChatModal: React.FC<AdminOfficialChatModalProps> = ({
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
               }`}
             >
-              <Eye className="w-3 h-3" />
-              <span>Public ({publicCount})</span>
+              <MessageSquare className="w-3 h-3" />
+              <span>Historical Public ({publicCount})</span>
             </button>
             <button
               type="button"
@@ -637,40 +635,16 @@ export const AdminOfficialChatModal: React.FC<AdminOfficialChatModalProps> = ({
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Admin Message & Directive Composer */}
+        {/* Strictly Internal Administrative Directive Composer (Public Chat Broadcast Removed) */}
         {selectedDeptId && (
           <div className="p-4 border-t border-slate-200 bg-white space-y-3">
-            {/* Mode Switcher: Public Broadcast vs Internal Directive */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setIsInternalMode(false)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                    !isInternalMode
-                      ? 'bg-white text-indigo-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Public Official Notice</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsInternalMode(true)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                    isInternalMode
-                      ? 'bg-amber-500 text-slate-950 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Lock className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Administrative Directive (Staff Eyes Only)</span>
-                </button>
-              </div>
-
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-100 text-amber-950 border border-amber-300 text-xs font-bold">
+                <Lock className="w-3.5 h-3.5 text-amber-700" />
+                <span>Administrative Directive (Internal Staff Only)</span>
+              </span>
               <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
-                {isInternalMode ? 'Hidden from Citizen' : 'Citizen Visible'}
+                Hidden from Citizens
               </span>
             </div>
 
@@ -735,18 +709,10 @@ export const AdminOfficialChatModal: React.FC<AdminOfficialChatModalProps> = ({
                   }
                 }}
                 maxLength={3000}
-                placeholder={
-                  isInternalMode
-                    ? `Issue administrative directive to ${selectedDepartment?.departmentName} supervisor... (Press Ctrl+Enter)`
-                    : `Broadcast public administrative message to citizen regarding ${selectedDepartment?.departmentName}... (Press Ctrl+Enter)`
-                }
+                placeholder={`Issue internal administrative directive to ${selectedDepartment?.departmentName} supervisor... (Press Ctrl+Enter)`}
                 rows={2}
                 disabled={isSending}
-                className={`w-full px-3.5 py-2.5 border rounded-2xl text-xs sm:text-sm focus:outline-none focus:ring-2 resize-none transition ${
-                  isInternalMode
-                    ? 'bg-amber-50/50 border-amber-300 text-amber-950 focus:bg-white focus:ring-amber-500/20 focus:border-amber-500'
-                    : 'bg-slate-50 border-slate-200 text-slate-900 focus:bg-white focus:ring-indigo-500/20 focus:border-indigo-500'
-                }`}
+                className="w-full px-3.5 py-2.5 border rounded-2xl text-xs sm:text-sm focus:outline-none focus:ring-2 resize-none transition bg-amber-50/50 border-amber-300 text-amber-950 focus:bg-white focus:ring-amber-500/20 focus:border-amber-500"
               />
 
               {sendError && (
@@ -778,26 +744,17 @@ export const AdminOfficialChatModal: React.FC<AdminOfficialChatModalProps> = ({
                 <button
                   type="submit"
                   disabled={!inputText.trim() || isSending}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md disabled:opacity-40 disabled:cursor-not-allowed ${
-                    isInternalMode
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20'
-                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
-                  }`}
+                  className="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md disabled:opacity-40 disabled:cursor-not-allowed bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20"
                 >
                   {isSending ? (
                     <>
                       <RotateCcw className="w-3.5 h-3.5 animate-spin" />
                       <span>Transmitting...</span>
                     </>
-                  ) : isInternalMode ? (
+                  ) : (
                     <>
                       <span>Issue Directive</span>
                       <Lock className="w-3.5 h-3.5" />
-                    </>
-                  ) : (
-                    <>
-                      <span>Broadcast Notice</span>
-                      <Send className="w-3.5 h-3.5" />
                     </>
                   )}
                 </button>

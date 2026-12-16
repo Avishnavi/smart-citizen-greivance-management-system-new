@@ -18,6 +18,19 @@ const ComplaintMessageSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    // Optional cross-department group conversation reference (null for legacy/department/task messages)
+    groupId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DepartmentChatGroup',
+      default: null,
+      index: true,
+    },
+    conversationType: {
+      type: String,
+      enum: ['department', 'task', 'group'],
+      default: null,
+      index: true,
+    },
     // Department association for department-wise threaded conversations
     departmentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -88,6 +101,8 @@ ComplaintMessageSchema.index({ complaintId: 1, departmentId: 1, createdAt: 1 });
 ComplaintMessageSchema.index({ complaintId: 1, departmentId: 1, isInternal: 1, createdAt: 1 });
 ComplaintMessageSchema.index({ complaintId: 1, isInternal: 1, createdAt: 1 });
 ComplaintMessageSchema.index({ taskId: 1, isInternal: 1, createdAt: 1 });
+ComplaintMessageSchema.index({ complaintId: 1, groupId: 1, createdAt: 1 });
+ComplaintMessageSchema.index({ groupId: 1, isInternal: 1, createdAt: 1 });
 
 module.exports = mongoose.model('ComplaintMessage', ComplaintMessageSchema);
 

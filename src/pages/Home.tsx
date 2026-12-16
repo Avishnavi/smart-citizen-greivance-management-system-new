@@ -4,8 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { useComplaints } from '../context/ComplaintContext';
 import { StatCard } from '../components/common/StatCard';
 import { ComplaintCard } from '../components/history/ComplaintCard';
-import { CIVIC_ALERTS } from '../mock/notifications';
 import { fetchDashboardStatistics, type DashboardStatistics } from '../services/complaintService';
+import { fetchPublicAnnouncementsApi } from '../services/adminCommunicationService';
+import type { MunicipalAnnouncement } from '../types';
+import { formatDate } from '../utils/dateUtils';
 import {
   PlusCircle,
   Search,
@@ -21,9 +23,10 @@ import {
 } from 'lucide-react';
 
 export const Home: React.FC = () => {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const { complaints } = useComplaints();
   const [stats, setStats] = useState<DashboardStatistics | null>(null);
+  const [announcements, setAnnouncements] = useState<MunicipalAnnouncement[]>([]);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -31,6 +34,20 @@ export const Home: React.FC = () => {
       if (data) setStats(data);
     });
   }, [complaints]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPublicAnnouncementsApi()
+      .then((list) => {
+        if (!cancelled) setAnnouncements(list);
+      })
+      .catch(() => {
+        if (!cancelled) setAnnouncements([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.zone, user?.ward, complaints.length]);
 
   const totalCount = stats?.totalComplaints ?? complaints.length;
   const pendingCount = stats?.pendingComplaints ?? complaints.filter((c) => c.status === 'Pending').length;
@@ -106,23 +123,76 @@ export const Home: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Civic Alert */}
-      {CIVIC_ALERTS.length > 0 && (
-        <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-3 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-1.5 bg-amber-500 text-white rounded-xl flex-shrink-0">
-              <Megaphone className="w-3.5 h-3.5" />
-            </div>
-            <span className="font-bold text-amber-950 truncate">
-              {CIVIC_ALERTS[0].title}
-            </span>
-            <span className="hidden sm:inline text-[10px] font-extrabold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
-              Advisory
+      {/* 2. Active Municipal Public Announcements (Separate from Complaint Tracking & Chat) */}
+      {announcements.length > 0 && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-amber-600" />
+              <span>Municipal Public Announcements</span>
+            </h2>
+            <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
+              {announcements.length} Active Notice{announcements.length > 1 ? 's' : ''}
             </span>
           </div>
-          <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap bg-white px-2 py-0.5 rounded-md border border-slate-200/60">
-            {CIVIC_ALERTS[0].date}
-          </span>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {announcements.map((ann) => {
+              const cardTheme =
+                ann.severity === 'urgent'
+                  ? 'bg-rose-50/70 border-rose-200'
+                  : ann.severity === 'warning'
+                    ? 'bg-amber-50/70 border-amber-200'
+                    : 'bg-sky-50/50 border-sky-200';
+              const badgeTheme =
+                ann.severity === 'urgent'
+                  ? 'bg-rose-100 text-rose-800'
+                  : ann.severity === 'warning'
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-sky-100 text-sky-800';
+
+              return (
+                <div
+                  key={ann._id}
+                  className={`rounded-2xl border p-4 space-y-2 ${cardTheme}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${badgeTheme}`}
+                        >
+                          {ann.severity === 'urgent'
+                            ? 'Urgent Notice'
+                            : ann.severity === 'warning'
+                              ? 'Service Advisory'
+                              : 'Public Notice'}
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-600 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200/70">
+                          {ann.audienceType === 'all_citizens'
+                            ? 'All Citizens'
+                            : ann.audienceType === 'department'
+                              ? ann.targetDepartmentName || 'Department Update'
+                              : ann.targetArea || 'Area Notice'}
+                        </span>
+                      </div>
+                      <h3 className="font-black text-xs sm:text-sm text-slate-900">
+                        {ann.title}
+                      </h3>
+                    </div>
+
+                    <span className="text-[10px] font-mono font-semibold text-slate-500 whitespace-nowrap bg-white/90 px-2 py-0.5 rounded-md border border-slate-200/70">
+                      {formatDate(ann.publishAt)}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                    {ann.description}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

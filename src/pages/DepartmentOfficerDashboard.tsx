@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useComplaints } from '../context/ComplaintContext';
 import { useAuth } from '../context/AuthContext';
-import type { Complaint, ComplaintStatus, DepartmentTask } from '../types';
+import type { Complaint, ComplaintStatus, DepartmentTask, DepartmentChatGroup } from '../types';
 import {
   fetchAllDepartmentTasks,
   assignTaskApi,
@@ -11,7 +11,9 @@ import {
   verifyTaskResolutionApi,
   pauseTaskSlaApi,
   resumeTaskSlaApi,
+  fetchComplaintChatGroupsApi,
 } from '../services/complaintService';
+import { fetchApi } from '../services/api';
 import { PriorityBadge } from '../components/common/PriorityBadge';
 import { CategoryIcon } from '../components/common/CategoryIcon';
 import { ComplaintDetailModal, ALL_DEPARTMENTS, RESOLUTION_PHOTO_PRESETS } from '../components/admin/ComplaintDetailModal';
@@ -38,8 +40,15 @@ import {
   Play,
   LogOut,
   MessageSquare,
+  Users,
+  Lock,
+  ArrowRight,
+  Megaphone,
 } from 'lucide-react';
 import { DepartmentOfficerChatModal } from '../components/chat/DepartmentOfficerChatModal';
+import { AdminSupervisorChatPanel } from '../components/admin/AdminSupervisorChatPanel';
+import { SupervisorAnnouncementsPanel } from '../components/department/SupervisorAnnouncementsPanel';
+import { fetchAdminSupervisorThreadsApi } from '../services/adminCommunicationService';
 import { fetchTaskKnowledge } from '../services/knowledgeService';
 import { KnowledgeGuidanceCard } from '../components/common/KnowledgeGuidanceCard';
 import type { KnowledgeGuidance } from '../types';
@@ -53,7 +62,15 @@ export const DepartmentOfficerDashboard: React.FC = () => {
   const isEmployee = user?.role === 'department_employee';
 
   // Navigation tab
-  const [activeTab, setActiveTab] = useState<'tasks' | 'complaints'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'complaints' | 'groups' | 'admin-channel' | 'announcements'>('tasks');
+  const [adminUnreadCount, setAdminUnreadCount] = useState(0);
+
+  // Authorized Cross-Department Groups state (Stage 3A.1)
+  const [authorizedGroups, setAuthorizedGroups] = useState<DepartmentChatGroup[]>([]);
+  const [groupsLoading, setGroupsLoading] = useState(false);
+  const [groupLookupTicket, setGroupLookupTicket] = useState('');
+  const [groupLookupLoading, setGroupLookupLoading] = useState(false);
+  const [groupLookupNotice, setGroupLookupNotice] = useState<string | null>(null);
 
   // Tasks state
   const [tasks, setTasks] = useState<DepartmentTask[]>([]);
@@ -88,13 +105,148 @@ export const DepartmentOfficerDashboard: React.FC = () => {
   const [reworkNotes, setReworkNotes] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
-  // Official Department Chat Modal State (Phase 5)
-  const [chatModalTask, setChatModalTask] = useState<DepartmentTask | null>(null);
+  // Official Department Chat Modal State (Stage 3 & 3A.1 Internal Chat)
+  const [chatModalTarget, setChatModalTarget] = useState<{
+    task: DepartmentTask | null;
+    complaintId: string;
+    departmentId: string;
+    departmentName: string;
+    accessMode: 'full' | 'group_only';
+    initialScope?: 'task' | 'department' | 'group';
+    initialGroupId?: string;
+  } | null>(null);
   const [isChatModalOpen, setIsChatModalOpen] = useState(false);
 
+  const authorizedGroupsByComplaint = useMemo(() => {
+    const map: Record<string, DepartmentChatGroup[]> = {};
+    for (const grp of authorizedGroups) {
+      if (!map[grp.complaintId]) {
+        map[grp.complaintId] = [];
+      }
+      map[grp.complaintId].push(grp);
+    }
+    return map;
+  }, [authorizedGroups]);
+
+  const canOpenTaskChat = (task: DepartmentTask): boolean => {
+    if (isSupervisor) {
+      return Boolean(
+        user?.departmentId &&
+          (!task.departmentId || String(task.departmentId) === String(user.departmentId))
+      );
+    }
+    if (isEmployee) {
+      return Boolean(
+        user?.id &&
+          task.assignedEmployeeId &&
+          String(task.assignedEmployeeId) === String(user.id)
+      );
+    }
+    return false;
+  };
+
+  const getEmployeeAssignedTaskForComplaint = (complaintId: string): DepartmentTask | null => {
+    if (!user?.id) return null;
+    return (
+      tasks.find(
+        (t) =>
+          t.complaintId === complaintId &&
+          t.assignedEmployeeId &&
+          String(t.assignedEmployeeId) === String(user.id)
+      ) || null
+    );
+  };
+
   const handleOpenChatModal = (task: DepartmentTask) => {
-    setChatModalTask(task);
+    if (!canOpenTaskChat(task) || !task.taskId || task.taskId === task.complaintId) {
+      return;
+    }
+    setChatModalTarget({
+      task,
+      complaintId: task.complaintId,
+      departmentId: task.departmentId || user?.departmentId || '',
+      departmentName: task.departmentName || user?.departmentName || 'Department',
+      accessMode: 'full',
+      initialScope: 'task',
+    });
     setIsChatModalOpen(true);
+  };
+
+  const handleOpenGroupChatModal = (group: DepartmentChatGroup) => {
+    const assignedTask = isEmployee
+      ? getEmployeeAssignedTaskForComplaint(group.complaintId)
+      : tasks.find((t) => t.complaintId === group.complaintId) || null;
+
+    setChatModalTarget({
+      task: assignedTask,
+      complaintId: group.complaintId,
+      departmentId: assignedTask?.departmentId || user?.departmentId || '',
+      departmentName:
+        assignedTask?.departmentName || user?.departmentName || 'Department',
+      accessMode: isEmployee && !assignedTask ? 'group_only' : 'full',
+      initialScope: 'group',
+      initialGroupId: group._id,
+    });
+    setIsChatModalOpen(true);
+  };
+
+  const handleOpenOverviewChatModal = (comp: Complaint) => {
+    if (isEmployee) {
+      const assignedTask = getEmployeeAssignedTaskForComplaint(comp.id);
+      if (assignedTask) {
+        setChatModalTarget({
+          task: assignedTask,
+          complaintId: comp.id,
+          departmentId: assignedTask.departmentId || user?.departmentId || '',
+          departmentName:
+            assignedTask.departmentName || user?.departmentName || comp.department || 'Department',
+          accessMode: 'full',
+          initialScope: 'task',
+        });
+        setIsChatModalOpen(true);
+        return;
+      }
+
+      const compGroups = authorizedGroupsByComplaint[comp.id] || [];
+      if (compGroups.length > 0) {
+        setChatModalTarget({
+          task: null,
+          complaintId: comp.id,
+          departmentId: user?.departmentId || '',
+          departmentName: user?.departmentName || comp.department || 'Department',
+          accessMode: 'group_only',
+          initialScope: 'group',
+          initialGroupId: compGroups[0]._id,
+        });
+        setIsChatModalOpen(true);
+      }
+      return;
+    }
+
+    if (isSupervisor) {
+      const deptTask = tasks.find((t) => t.complaintId === comp.id) || null;
+      const resolvedDeptId = deptTask?.departmentId || user?.departmentId || '';
+      if (!resolvedDeptId) return;
+
+      const belongsToDept =
+        Boolean(deptTask) ||
+        !comp.department ||
+        !user?.departmentName ||
+        comp.department === user.departmentName;
+
+      if (!belongsToDept) return;
+
+      setChatModalTarget({
+        task: deptTask,
+        complaintId: comp.id,
+        departmentId: resolvedDeptId,
+        departmentName:
+          deptTask?.departmentName || user?.departmentName || comp.department || 'Department',
+        accessMode: 'full',
+        initialScope: deptTask ? 'task' : 'department',
+      });
+      setIsChatModalOpen(true);
+    }
   };
 
   const handleOpenSupervisorReviewModal = (task: DepartmentTask) => {
@@ -180,6 +332,121 @@ export const DepartmentOfficerDashboard: React.FC = () => {
   useEffect(() => {
     loadDepartmentTasks();
   }, [user]);
+
+  // Discover authorized cross-department chat groups via authenticated GET /api/complaints/:id/chat-groups
+  const lastGroupDiscoveryKeyRef = useRef<string>('');
+
+  const loadAuthorizedGroups = useCallback(async (forceRefresh = false) => {
+    if (!user) {
+      setAuthorizedGroups([]);
+      return;
+    }
+
+    const validComplaintIdSet = new Set(complaints.map((c) => c.id).filter(Boolean));
+    const candidateIds = new Set<string>();
+    for (const t of tasks) {
+      if (t.complaintId && (validComplaintIdSet.size === 0 || validComplaintIdSet.has(t.complaintId))) {
+        candidateIds.add(t.complaintId.trim());
+      }
+    }
+    for (const c of complaints) {
+      if (c.id) candidateIds.add(c.id.trim());
+    }
+
+    try {
+      const myNotifs = await fetchApi<Array<{ complaintId?: string | null }>>('/notifications/me');
+      if (Array.isArray(myNotifs)) {
+        for (const n of myNotifs) {
+          if (n?.complaintId) candidateIds.add(n.complaintId.trim());
+        }
+      }
+    } catch {
+      // Non-fatal if notifications unavailable
+    }
+
+    const sortedIds = Array.from(candidateIds).sort();
+    const discoveryKey = `${user.id}:${sortedIds.join(',')}`;
+    if (!forceRefresh && discoveryKey === lastGroupDiscoveryKeyRef.current) {
+      return;
+    }
+    lastGroupDiscoveryKeyRef.current = discoveryKey;
+
+    if (sortedIds.length === 0) {
+      setAuthorizedGroups([]);
+      return;
+    }
+
+    setGroupsLoading(true);
+    try {
+      const responses = await Promise.allSettled(
+        sortedIds.map((cid) => fetchComplaintChatGroupsApi(cid))
+      );
+
+      const groupById = new Map<string, DepartmentChatGroup>();
+      for (const res of responses) {
+        if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+          for (const grp of res.value) {
+            if (grp && grp._id) {
+              groupById.set(grp._id, grp);
+            }
+          }
+        }
+      }
+
+      const sorted = Array.from(groupById.values()).sort((a, b) => {
+        const tA = new Date(a.lastMessageAt || a.createdAt).getTime();
+        const tB = new Date(b.lastMessageAt || b.createdAt).getTime();
+        return tB - tA;
+      });
+      setAuthorizedGroups(sorted);
+    } finally {
+      setGroupsLoading(false);
+    }
+  }, [user, tasks, complaints]);
+
+  useEffect(() => {
+    if (tasksLoading || complaintsLoading) return;
+    loadAuthorizedGroups(false);
+  }, [tasksLoading, complaintsLoading, loadAuthorizedGroups]);
+
+  useEffect(() => {
+    if (!isSupervisor) {
+      setAdminUnreadCount(0);
+      return;
+    }
+    fetchAdminSupervisorThreadsApi()
+      .then((list) => {
+        setAdminUnreadCount(list.reduce((sum, item) => sum + (item.unreadCount || 0), 0));
+      })
+      .catch(() => {});
+  }, [isSupervisor, user?.id]);
+
+  const handleLookupTicketGroups = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTicket = groupLookupTicket.trim();
+    if (!cleanTicket) return;
+    setGroupLookupLoading(true);
+    setGroupLookupNotice(null);
+    try {
+      const found = await fetchComplaintChatGroupsApi(cleanTicket);
+      if (found.length === 0) {
+        setGroupLookupNotice(`No authorized cross-department groups found for Ticket #${cleanTicket}.`);
+        return;
+      }
+      setAuthorizedGroups((prev) => {
+        const merged = new Map<string, DepartmentChatGroup>(prev.map((g) => [g._id, g]));
+        for (const g of found) {
+          if (g && g._id) merged.set(g._id, g);
+        }
+        return Array.from(merged.values());
+      });
+      setGroupLookupNotice(`Loaded ${found.length} authorized group(s) for Ticket #${cleanTicket}.`);
+    } catch (err: any) {
+      setGroupLookupNotice(err.message || `Access denied or no group found for Ticket #${cleanTicket}.`);
+    } finally {
+      setGroupLookupLoading(false);
+    }
+  };
 
   // Task metrics
   const taskMetrics = useMemo(() => {
@@ -412,6 +679,60 @@ export const DepartmentOfficerDashboard: React.FC = () => {
                 {complaints.length}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('groups')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'groups'
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-800'
+                }`}
+            >
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4" />
+                <span>Group Chats</span>
+              </div>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-900/30">
+                {authorizedGroups.length}
+              </span>
+            </button>
+
+            {isSupervisor && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('admin-channel')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'admin-channel'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-indigo-300" />
+                    <span>Admin Channel</span>
+                  </div>
+                  {adminUnreadCount > 0 && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-600 text-white">
+                      {adminUnreadCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('announcements')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'announcements'
+                      ? 'bg-amber-500 text-slate-950 shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Megaphone className="w-4 h-4" />
+                    <span>Announcements</span>
+                  </div>
+                </button>
+              </>
+            )}
           </div>
 
           {/* Department Selection Filter for Grievances */}
@@ -504,7 +825,15 @@ export const DepartmentOfficerDashboard: React.FC = () => {
               <span className="text-xs text-slate-400 font-semibold">• {user?.departmentName || 'Municipal Ops'}</span>
             </div>
             <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight mt-0.5">
-              {activeTab === 'tasks' ? 'Department Tasks Queue' : 'Grievance Work Orders'}
+              {activeTab === 'tasks'
+                ? 'Department Tasks Queue'
+                : activeTab === 'groups'
+                  ? 'Authorized Cross-Department Group Chats'
+                  : activeTab === 'admin-channel' && isSupervisor
+                    ? 'Central Admin Direct Channel'
+                    : activeTab === 'announcements' && isSupervisor
+                      ? 'Department Announcements'
+                      : 'Grievance Work Orders'}
             </h1>
           </div>
 
@@ -514,11 +843,12 @@ export const DepartmentOfficerDashboard: React.FC = () => {
               onClick={() => {
                 loadDepartmentTasks();
                 refreshComplaints();
+                loadAuthorizedGroups(true);
               }}
-              disabled={tasksLoading || complaintsLoading}
+              disabled={tasksLoading || complaintsLoading || groupsLoading}
               className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${tasksLoading || complaintsLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${tasksLoading || complaintsLoading || groupsLoading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh Data</span>
             </button>
             <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-bold">
@@ -863,10 +1193,25 @@ export const DepartmentOfficerDashboard: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleOpenChatModal(task)}
-                                className="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-xl text-xs transition inline-flex items-center gap-1 shadow-xs border border-sky-200"
-                                title="Open Official Department Conversation"
+                                disabled={!canOpenTaskChat(task)}
+                                className={`px-2.5 py-1.5 font-bold rounded-xl text-xs transition inline-flex items-center gap-1 border ${
+                                  canOpenTaskChat(task)
+                                    ? 'bg-sky-50 hover:bg-sky-100 text-sky-700 shadow-xs border-sky-200 cursor-pointer'
+                                    : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
+                                }`}
+                                title={
+                                  canOpenTaskChat(task)
+                                    ? 'Open Internal Department & Group Chat'
+                                    : isEmployee
+                                      ? 'Chat disabled: only available on tasks explicitly assigned to your account'
+                                      : 'Chat disabled: department authorization unavailable'
+                                }
                               >
-                                <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                                <MessageSquare
+                                  className={`w-3.5 h-3.5 ${
+                                    canOpenTaskChat(task) ? 'text-sky-600' : 'text-slate-400'
+                                  }`}
+                                />
                                 <span>Chat</span>
                               </button>
 
@@ -912,6 +1257,175 @@ export const DepartmentOfficerDashboard: React.FC = () => {
                 </div>
               </div>
             </>
+          ) : activeTab === 'groups' ? (
+            /* ======================================================== */
+            /* 3. AUTHORIZED CROSS-DEPARTMENT GROUP CHATS VIEW          */
+            /* ======================================================== */
+            <div className="space-y-5">
+              <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
+                      <Lock className="w-3 h-3" />
+                      Internal Coordination
+                    </span>
+                    <span className="text-xs text-slate-400 font-semibold">
+                      Backend-Verified Membership
+                    </span>
+                  </div>
+                  <h2 className="text-base font-black text-slate-900">
+                    Your Cross-Department Group Conversations ({authorizedGroups.length})
+                  </h2>
+                  <p className="text-xs text-slate-500 max-w-2xl">
+                    Only groups where the backend has explicitly authorized your membership are displayed. Group access does not grant access to other employees’ task threads or unrelated departments.
+                  </p>
+                </div>
+
+                {/* Direct Ticket Group Lookup */}
+                <form onSubmit={handleLookupTicketGroups} className="flex items-center gap-2 w-full lg:w-auto">
+                  <div className="relative flex-1 lg:w-60">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={groupLookupTicket}
+                      onChange={(e) => setGroupLookupTicket(e.target.value)}
+                      placeholder="Check Ticket ID (e.g. CMP-...)"
+                      className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={groupLookupLoading || !groupLookupTicket.trim()}
+                    className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition disabled:opacity-40 cursor-pointer"
+                  >
+                    {groupLookupLoading ? 'Checking...' : 'Load Group'}
+                  </button>
+                </form>
+              </div>
+
+              {groupLookupNotice && (
+                <div className="px-4 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
+                  <span>{groupLookupNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setGroupLookupNotice(null)}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {groupsLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
+                  <div className="h-36 bg-white rounded-3xl border border-slate-200" />
+                  <div className="h-36 bg-white rounded-3xl border border-slate-200" />
+                </div>
+              ) : authorizedGroups.length === 0 ? (
+                <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center mx-auto">
+                    <Users className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-sm font-black text-slate-900">
+                    No Cross-Department Groups Available
+                  </h3>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                    {isSupervisor
+                      ? 'Open any multi-department grievance or task chat to create an internal Cross-Department Group and invite authorized staff.'
+                      : 'You will see group conversations here once a department supervisor explicitly adds you as an authorized group participant.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {authorizedGroups.map((grp) => {
+                    const hasAssignedTask = Boolean(
+                      getEmployeeAssignedTaskForComplaint(grp.complaintId)
+                    );
+                    return (
+                      <div
+                        key={grp._id}
+                        className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs hover:border-emerald-300 transition flex flex-col justify-between space-y-4"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-sm font-black text-slate-900 truncate">
+                                  {grp.groupName}
+                                </h3>
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold uppercase">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  Internal
+                                </span>
+                              </div>
+                              <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                                Ticket #{grp.complaintId} • {grp.participantCount} Participants • {grp.messageCount} Messages
+                              </p>
+                            </div>
+                            {grp.lastMessageAt && (
+                              <span className="text-[10px] font-mono text-slate-400 flex-shrink-0">
+                                {new Date(grp.lastMessageAt).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            {grp.participatingDepartments?.map((d) => (
+                              <span
+                                key={d.departmentId}
+                                className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold"
+                              >
+                                {d.departmentName}
+                              </span>
+                            ))}
+                          </div>
+
+                          {grp.lastMessageSnippet && (
+                            <p className="text-xs text-slate-600 truncate bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+                              <strong className="text-slate-800">{grp.lastMessageByName}:</strong>{' '}
+                              {grp.lastMessageSnippet}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                            {isSupervisor
+                              ? 'Supervisor Access'
+                              : hasAssignedTask
+                                ? 'Assigned Task + Group'
+                                : 'Group Member Only'}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenGroupChatModal(grp)}
+                            className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Open Group Chat</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : activeTab === 'admin-channel' && isSupervisor ? (
+            /* ======================================================== */
+            /* 4. ADMIN–SUPERVISOR PRIVATE CHANNEL (SUPERVISOR ONLY)    */
+            /* ======================================================== */
+            <AdminSupervisorChatPanel
+              mode="supervisor"
+              onUnreadCountChange={setAdminUnreadCount}
+            />
+          ) : activeTab === 'announcements' && isSupervisor ? (
+            /* ======================================================== */
+            /* 5. DEPARTMENT ANNOUNCEMENT SUBMISSIONS (SUPERVISOR ONLY) */
+            /* ======================================================== */
+            <SupervisorAnnouncementsPanel />
           ) : (
             /* ======================================================== */
             /* 2. ALL GRIEVANCES VIEW (LEGACY COMPLAINT OVERVIEW)       */
@@ -1108,28 +1622,58 @@ export const DepartmentOfficerDashboard: React.FC = () => {
                               )}
                             </td>
                             <td className="py-3.5 text-right space-x-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const deptTask = tasks.find((t) => t.complaintId === comp.id);
-                                  handleOpenChatModal(deptTask || {
-                                    taskId: comp.id,
-                                    complaintId: comp.id,
-                                    departmentId: user?.departmentId || undefined,
-                                    departmentName: user?.departmentName || comp.department || 'Department',
-                                    title: comp.description,
-                                    description: comp.description || '',
-                                    status: comp.status,
-                                    priority: comp.priority,
-                                    taskType: 'primary',
-                                  });
-                                }}
-                                className="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-xl transition cursor-pointer text-xs border border-sky-200 inline-flex items-center gap-1"
-                                title="Open Department Chat"
-                              >
-                                <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
-                                <span>Chat</span>
-                              </button>
+                              {(() => {
+                                const assignedEmpTask = getEmployeeAssignedTaskForComplaint(comp.id);
+                                const compGroups = authorizedGroupsByComplaint[comp.id] || [];
+                                const hasEmpGroupOnly = isEmployee && !assignedEmpTask && compGroups.length > 0;
+                                const deptTask = tasks.find((t) => t.complaintId === comp.id) || null;
+                                const canOverviewChat = isEmployee
+                                  ? Boolean(assignedEmpTask) || hasEmpGroupOnly
+                                  : isSupervisor
+                                    ? Boolean(
+                                        user?.departmentId &&
+                                          (Boolean(deptTask) ||
+                                            !comp.department ||
+                                            !user?.departmentName ||
+                                            comp.department === user.departmentName)
+                                      )
+                                    : false;
+
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenOverviewChatModal(comp)}
+                                    disabled={!canOverviewChat}
+                                    className={`px-2.5 py-1.5 font-bold rounded-xl transition text-xs border inline-flex items-center gap-1 ${
+                                      hasEmpGroupOnly
+                                        ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 cursor-pointer'
+                                        : canOverviewChat
+                                          ? 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200 cursor-pointer'
+                                          : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
+                                    }`}
+                                    title={
+                                      hasEmpGroupOnly
+                                        ? 'Open Authorized Cross-Department Group Chat'
+                                        : canOverviewChat
+                                          ? 'Open Internal Department & Group Chat'
+                                          : isEmployee
+                                            ? 'Chat disabled: requires an assigned task or group membership'
+                                            : 'Chat disabled: complaint is outside your authorized department'
+                                    }
+                                  >
+                                    {hasEmpGroupOnly ? (
+                                      <Users className="w-3.5 h-3.5 text-emerald-600" />
+                                    ) : (
+                                      <MessageSquare
+                                        className={`w-3.5 h-3.5 ${
+                                          canOverviewChat ? 'text-sky-600' : 'text-slate-400'
+                                        }`}
+                                      />
+                                    )}
+                                    <span>{hasEmpGroupOnly ? 'Group Chat' : 'Chat'}</span>
+                                  </button>
+                                );
+                              })()}
                               <button
                                 type="button"
                                 onClick={() => handleOpenModal(comp)}
@@ -1948,14 +2492,21 @@ export const DepartmentOfficerDashboard: React.FC = () => {
         />
       )}
 
-      {/* Official Department Chat Modal (Phase 5) */}
-      {isChatModalOpen && chatModalTask && (
+      {/* Official Department Chat Modal (Stage 3 & 3A.1 Internal Staff Chat) */}
+      {isChatModalOpen && chatModalTarget && (
         <DepartmentOfficerChatModal
           isOpen={isChatModalOpen}
-          task={chatModalTask}
+          task={chatModalTarget.task}
+          complaintId={chatModalTarget.complaintId}
+          departmentId={chatModalTarget.departmentId}
+          departmentName={chatModalTarget.departmentName}
+          accessMode={chatModalTarget.accessMode}
+          initialScope={chatModalTarget.initialScope}
+          initialGroupId={chatModalTarget.initialGroupId}
           onClose={() => {
             setIsChatModalOpen(false);
-            setChatModalTask(null);
+            setChatModalTarget(null);
+            loadAuthorizedGroups(true);
           }}
         />
       )}
