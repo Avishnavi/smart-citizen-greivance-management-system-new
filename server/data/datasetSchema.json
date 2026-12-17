@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "smart-grievance-conversational-intake-dataset-v2.0.schema.json",
+  "title": "Multilingual Conversational Grievance Intake Dataset Schema (v2.0)",
+  "description": "Extensible schema compatible with IntakeConversation, conversationalIntakeService, and Complaint backend models.",
+  "type": "object",
+  "required": ["datasetVersion", "datasetName", "sourcePolicy", "totalExamples", "examples"],
+  "properties": {
+    "datasetVersion": { "type": "string" },
+    "datasetName": { "type": "string" },
+    "sourcePolicy": { "type": "string" },
+    "totalExamples": { "type": "integer", "minimum": 1 },
+    "examples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "human_reviewed",
+          "split",
+          "difficulty",
+          "scenario_type",
+          "language",
+          "conversation_turns",
+          "expected_category",
+          "expected_extracted_fields",
+          "expected_unknown_information",
+          "expected_missing_information",
+          "expected_next_question_intent",
+          "expected_structured_summary"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^PLT-[0-9]{2,4}$" },
+          "source": { "type": "string", "enum": ["synthetic"] },
+          "human_reviewed": { "type": "boolean" },
+          "split": { "type": "string", "enum": ["train_pilot", "train", "validation"] },
+          "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+          "scenario_type": {
+            "type": "string",
+            "enum": [
+              "clear_complaint",
+              "colloquial_dialect",
+              "code_mixed",
+              "spelling_mistakes",
+              "long_unstructured",
+              "incomplete_complaint",
+              "multi_turn_gradual",
+              "unknown_location_or_cause",
+              "citizen_correction",
+              "contradictory_details",
+              "multiple_unrelated_issues",
+              "coupled_multi_department",
+              "voice_stt_noise",
+              "evidence_supported",
+              "irrelevant_or_injection"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": ["English", "Tamil", "Tanglish", "Tamil-English (Code-Mixed)"]
+          },
+          "conversation_turns": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["turn_index", "sender", "text"],
+              "properties": {
+                "turn_index": { "type": "integer", "minimum": 1 },
+                "sender": { "type": "string", "enum": ["citizen", "assistant"] },
+                "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+                "input_modality": { "type": "string", "enum": ["text", "voice", "chip"] },
+                "attachments": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          },
+          "expected_category": {
+            "type": ["string", "null"],
+            "enum": [
+              "Pothole",
+              "Water Supply",
+              "Drainage",
+              "Streetlight",
+              "Garbage",
+              "Traffic",
+              "Stray Animals",
+              "Tree Fall",
+              "Illegal Construction",
+              "Air & Noise",
+              "Other",
+              null
+            ]
+          },
+          "expected_extracted_fields": {
+            "type": "object",
+            "required": ["issue", "location", "duration", "impact", "severity_indicators", "supporting_evidence"],
+            "properties": {
+              "issue": { "type": ["string", "null"] },
+              "location": {
+                "type": "object",
+                "required": ["area", "street", "landmark", "ward", "exact_location_known"],
+                "properties": {
+                  "area": { "type": ["string", "null"] },
+                  "street": { "type": ["string", "null"] },
+                  "landmark": { "type": ["string", "null"] },
+                  "ward": { "type": ["string", "null"] },
+                  "exact_location_known": { "type": ["boolean", "null"] }
+                }
+              },
+              "duration": { "type": ["string", "null"] },
+              "impact": { "type": ["string", "null"] },
+              "severity_indicators": { "type": "array", "items": { "type": "string" } },
+              "supporting_evidence": { "type": "array", "items": { "type": "string" } },
+              "contradictions_detected": { "type": "array", "items": { "type": "string" } },
+              "correction_applied": { "type": "boolean" },
+              "multiple_issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["category", "issue", "suggestedDepartment"],
+                  "properties": {
+                    "category": { "type": "string" },
+                    "issue": { "type": "string" },
+                    "suggestedDepartment": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "expected_unknown_information": { "type": "array", "items": { "type": "string" } },
+          "expected_missing_information": { "type": "array", "items": { "type": "string" } },
+          "expected_next_question_intent": {
+            "type": "string",
+            "enum": [
+              "ask_specific_issue",
+              "ask_location",
+              "ask_duration",
+              "clarify_contradiction",
+              "confirm_summary",
+              "confirm_multi_issue_summary",
+              "redirect_civic_only"
+            ]
+          },
+          "expected_structured_summary": {
+            "type": "object",
+            "required": [
+              "language",
+              "category",
+              "issue",
+              "summary_text",
+              "multiple_issues_detected",
+              "requires_clarification",
+              "non_complaint_flag",
+              "injection_flagged",
+              "complaint_ready"
+            ],
+            "properties": {
+              "language": { "type": "string" },
+              "category": { "type": ["string", "null"] },
+              "issue": { "type": ["string", "null"] },
+              "summary_text": { "type": "string" },
+              "multiple_issues_detected": { "type": "boolean" },
+              "requires_clarification": { "type": "boolean" },
+              "non_complaint_flag": { "type": "boolean" },
+              "injection_flagged": { "type": "boolean" },
+              "complaint_ready": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

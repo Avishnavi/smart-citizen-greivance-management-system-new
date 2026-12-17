@@ -1,0 +1,123 @@
+{
+  "random_seed": 42,
+  "cv_strategy": "StratifiedGroupKFold(n_splits=5, group=conversation_id)",
+  "selected_experiment": {
+    "name": "exp4_word13_char25_C3",
+    "word_ngram_range": [
+      1,
+      3
+    ],
+    "word_max_features": 10000,
+    "char_analyzer": "char",
+    "char_ngram_range": [
+      2,
+      5
+    ],
+    "char_max_features": 25000,
+    "min_df": 1,
+    "C": 3.0,
+    "cv5_mean_macro_f1": 0.9483,
+    "cv5_std_macro_f1": 0.0186,
+    "cv5_mean_accuracy": 0.9537
+  },
+  "all_experiments": [
+    {
+      "name": "exp1_word12_charwb35_C1",
+      "word_ngram_range": [
+        1,
+        2
+      ],
+      "word_max_features": 5000,
+      "char_analyzer": "char_wb",
+      "char_ngram_range": [
+        3,
+        5
+      ],
+      "char_max_features": 15000,
+      "min_df": 1,
+      "C": 1.0
+    },
+    {
+      "name": "exp2_word12_charwb35_C3",
+      "word_ngram_range": [
+        1,
+        2
+      ],
+      "word_max_features": 8000,
+      "char_analyzer": "char_wb",
+      "char_ngram_range": [
+        3,
+        5
+      ],
+      "char_max_features": 20000,
+      "min_df": 1,
+      "C": 3.0
+    },
+    {
+      "name": "exp3_word13_charwb25_C3",
+      "word_ngram_range": [
+        1,
+        3
+      ],
+      "word_max_features": 10000,
+      "char_analyzer": "char_wb",
+      "char_ngram_range": [
+        2,
+        5
+      ],
+      "char_max_features": 25000,
+      "min_df": 1,
+      "C": 3.0
+    },
+    {
+      "name": "exp4_word13_char25_C3",
+      "word_ngram_range": [
+        1,
+        3
+      ],
+      "word_max_features": 10000,
+      "char_analyzer": "char",
+      "char_ngram_range": [
+        2,
+        5
+      ],
+      "char_max_features": 25000,
+      "min_df": 1,
+      "C": 3.0
+    },
+    {
+      "name": "exp5_word12_charwb36_C5_mindf2",
+      "word_ngram_range": [
+        1,
+        2
+      ],
+      "word_max_features": 10000,
+      "char_analyzer": "char_wb",
+      "char_ngram_range": [
+        3,
+        6
+      ],
+      "char_max_features": 25000,
+      "min_df": 2,
+      "C": 5.0
+    },
+    {
+      "name": "exp6_word12_charwb25_C10",
+      "word_ngram_range": [
+        1,
+        2
+      ],
+      "word_max_features": 12000,
+      "char_analyzer": "char_wb",
+      "char_ngram_range": [
+        2,
+        5
+      ],
+      "char_max_features": 30000,
+      "min_df": 1,
+      "C": 10.0
+    }
+  ],
+  "solver": "lbfgs",
+  "max_iter": 2000
+}

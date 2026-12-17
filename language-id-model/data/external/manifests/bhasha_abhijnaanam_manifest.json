@@ -1,0 +1,138 @@
+{
+  "dataset_name": "AI4Bharat Bhasha-Abhijnaanam",
+  "original_source": "https://huggingface.co/datasets/ai4bharat/Bhasha-Abhijnaanam",
+  "companion_repo": "https://github.com/AI4Bharat/IndicLID",
+  "download_location": "data/external/raw/bhasha_abhijnaanam/",
+  "archive_file": "bhasha-abhijnaanam.zip",
+  "archive_sha256": "be4bd82c5b9b54528393bcbf4542a4f7f2ac9ee4fc1a3609f0ed685a1d252c19",
+  "extracted_json_sha256": "7f3290c418c00306b3ba9d5abf41bb6dfec827b4ccc4438651b70fab1787b787",
+  "licence": "CC0-1.0",
+  "version_or_commit": "c54a95d9b9d62c891a03bd5da60715df7176b097",
+  "download_date_utc": "2026-12-16",
+  "granularity": "sentence-level (paired native + romanized sentences)",
+  "total_records_all_languages": 88014,
+  "unique_languages_count": 22,
+  "language_distribution_all": {
+    "Assamese": 1524,
+    "Bodo": 1502,
+    "Bangla": 5612,
+    "Konkani": 1500,
+    "Gujarati": 5801,
+    "Hindi": 5628,
+    "Kannada": 5861,
+    "Maithili": 2515,
+    "Malayalam": 5639,
+    "Marathi": 5629,
+    "Nepali": 2514,
+    "Oriya": 1524,
+    "Punjabi": 5794,
+    "Sanskrit": 2527,
+    "Sindhi": 5901,
+    "Tamil": 5814,
+    "Telugu": 5766,
+    "Urdu": 6907,
+    "Kashmiri": 3530,
+    "Manipuri": 2514,
+    "Dogri": 1500,
+    "Santali": 2512
+  },
+  "source_distribution_all": {
+    "Manually-Collected": 16054,
+    "Flores-200": 20240,
+    "Dakshina": 51720
+  },
+  "relevant_fields": [
+    "unique_identifier",
+    "native sentence",
+    "romanized sentence",
+    "language",
+    "script",
+    "source"
+  ],
+  "english_records_present": 0,
+  "tamil_subset": {
+    "total_tamil_records": 5814,
+    "non_empty_native_tamil": 5814,
+    "missing_native_tamil": 0,
+    "non_empty_romanized_tamil": 4802,
+    "missing_romanized_tamil": 1012,
+    "sources": {
+      "Dakshina": 4802,
+      "Flores-200": 1012
+    },
+    "native_exact_duplicates": 35,
+    "native_normalized_duplicates": 36,
+    "romanized_exact_duplicates": 35,
+    "romanized_normalized_duplicates": 36,
+    "native_script_distribution": {
+      "tamil_unicode_only": 5633,
+      "dual_script_tamil_and_latin": 181
+    },
+    "romanized_script_distribution": {
+      "latin_only": 4799,
+      "dual_script_tamil_and_latin": 3
+    }
+  },
+  "original_label_information": "Monolingual Indian language + script tag. Every Tamil record provides both a Tamil Unicode sentence and a Romanized Tamil transliteration. English is NOT present in this JSON (0 records).",
+  "known_limitations": [
+    "No English subset in the downloaded Hugging Face JSON (0 English records).",
+    "No Tamil-English Code-Mixed class.",
+    "Romanized Tamil subset represents clean transliterated Wikipedia/FLORES/manual pairs, not colloquial Tanglish or code-mixed civic chat."
+  ],
+  "overlap_statistics": {
+    "language_id_train": {
+      "ref_count": 648,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "language_id_validation": {
+      "ref_count": 122,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "language_id_excluded": {
+      "ref_count": 22,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "frozen_intakeTrainingDataset": {
+      "ref_count": 14,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "frozen_intakeIndependentEvalSet": {
+      "ref_count": 18,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "smart_citizen_xlsx": {
+      "ref_count": 25,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    }
+  }
+}

@@ -8,10 +8,11 @@ const { authenticateToken, requireRole, optionalAuth } = require('../middleware/
 const complaintController = require('../controllers/complaintController');
 const chatController = require('../controllers/chatController');
 
-// POST /api/complaints (Public submission with optional user association)
+// POST /api/complaints (Authenticated citizen required for final complaint submission)
 router.post(
   '/',
-  optionalAuth,
+  authenticateToken,
+  requireRole(['citizen']),
   [
     body('description').trim().notEmpty().withMessage('Description is required'),
     body('location.latitude').optional().isNumeric().withMessage('Valid latitude is required'),

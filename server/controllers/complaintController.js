@@ -1,11 +1,12 @@
 'use strict';
 
 const Complaint = require('../models/Complaint');
+const IntakeConversation = require('../models/IntakeConversation');
 const WorkflowEvent = require('../models/WorkflowEvent');
 const Resolution = require('../models/Resolution');
 const { runAnalysisPipeline, logEvent, notifyCitizen } = require('../services/workflowOrchestrator');
 const { verifyResolution } = require('../services/resolutionVerificationService');
-const { detectLanguage } = require('../utils/languageDetector');
+const { understandGrievance } = require('../services/grievanceUnderstandingService');
 
 /**
  * POST /api/complaints
@@ -14,11 +15,11 @@ const { detectLanguage } = require('../utils/languageDetector');
 async function createComplaint(req, res, next) {
   try {
     const {
-      citizenId = (req.user && req.user.citizenId) ? req.user.citizenId : 'CIT-8842',
       description,
       originalText,
-      language = 'English',
+      language = 'auto',
       inputType = 'text',
+      inputModality,
       hasVoice = false,
       voiceUrl,
       voiceDuration,
@@ -26,15 +27,15 @@ async function createComplaint(req, res, next) {
       location,
       category = 'Other',
       priority = 'MEDIUM',
+      intakeSessionId,
+      intakeState,
     } = req.body;
 
-    const rawOriginal = (originalText || description || '').trim();
-    const langInfo = detectLanguage(rawOriginal);
-    const resolvedLanguage = (language && language !== 'English') ? language : langInfo.language;
-    const finalDescription = (description && description.trim().length > 0)
-      ? description.trim()
-      : (langInfo.normalizedText || rawOriginal);
+    // Derive citizen identity strictly from authenticated user
+    const citizenId =
+      req.user.citizenId || `CIT-${req.user._id.toString().slice(-6).toUpperCase()}`;
 
+    const rawOriginal = (originalText || description || '').trim();
     const parsedLat = location && (typeof location.latitude === 'number' ? location.latitude : parseFloat(location.latitude));
     const parsedLng = location && (typeof location.longitude === 'number' ? location.longitude : parseFloat(location.longitude));
 
@@ -46,6 +47,39 @@ async function createComplaint(req, res, next) {
       zone: (location && location.zone) || '',
       landmark: (location && location.landmark) || '',
     };
+
+    // Route through the unified grievance understanding pipeline so manual text & voice match chat
+    const structuredTransferState =
+      intakeState && typeof intakeState === 'object' ? intakeState : null;
+    const pipeline = await understandGrievance({
+      text: rawOriginal,
+      inputModality: inputModality || (hasVoice ? 'voice' : 'text'),
+      language: language || 'auto',
+      location: safeLocation,
+      attachments: Array.isArray(imageUrls) ? imageUrls : [],
+      hasVoice: Boolean(hasVoice),
+      currentState: structuredTransferState || undefined,
+      preserveStructuredState: Boolean(structuredTransferState),
+      includeAssessment: true,
+    });
+
+    const resolvedLanguage =
+      language && ['English', 'Tamil', 'Tanglish', 'Tamil-English (Code-Mixed)'].includes(language)
+        ? language
+        : pipeline.detectedLanguage;
+    const finalDescription =
+      description && description.trim().length > 0
+        ? description.trim()
+        : pipeline.extractedState?.description || pipeline.normalizedText || rawOriginal;
+    const resolvedCategory =
+      category && category !== 'Other'
+        ? category
+        : pipeline.classification?.category || 'Other';
+    const resolvedSubcategory = pipeline.classification?.subcategory || '';
+    const resolvedPriority =
+      priority && priority !== 'MEDIUM'
+        ? priority
+        : pipeline.priority?.priority || 'MEDIUM';
 
     // Concurrency-resilient submission: retries on E11000 collision if two concurrent requests generate identical ID
     let newComplaint = null;
@@ -60,7 +94,8 @@ async function createComplaint(req, res, next) {
       newComplaint = new Complaint({
         complaintId,
         citizenId,
-        citizenRef: req.user?._id || null,
+        citizenRef: req.user._id,
+        intakeSessionId: typeof intakeSessionId === 'string' && intakeSessionId.trim() ? intakeSessionId.trim() : null,
         originalText: rawOriginal,
         description: finalDescription,
         language: resolvedLanguage,
@@ -70,8 +105,11 @@ async function createComplaint(req, res, next) {
         voiceDuration,
         imageUrls,
         location: safeLocation,
-        category,
-        priority,
+        category: resolvedCategory,
+        subcategory: resolvedSubcategory,
+        categorizationStatus:
+          resolvedCategory !== 'Other' && !pipeline.classification?.isAmbiguous ? 'completed' : 'pending',
+        priority: resolvedPriority,
         status: 'SUBMITTED',
         workflowStage: 'SUBMITTED',
       });
@@ -88,13 +126,41 @@ async function createComplaint(req, res, next) {
       }
     }
 
+    if (!saved || !newComplaint) {
+      const err = new Error('Failed to persist complaint with a unique complaint ID.');
+      err.status = 409;
+      throw err;
+    }
+
+    // Link & close transferred IntakeConversation session if present and owned by authenticated citizen
+    if (intakeSessionId && typeof intakeSessionId === 'string' && require('mongoose').connection.readyState === 1) {
+      const linkedSession = await IntakeConversation.findOne({
+        sessionId: intakeSessionId.trim(),
+        userId: req.user._id,
+      });
+      if (linkedSession && linkedSession.status !== 'submitted') {
+        linkedSession.status = 'submitted';
+        linkedSession.submittedComplaintIds = Array.from(
+          new Set([...(linkedSession.submittedComplaintIds || []), complaintId])
+        );
+        await linkedSession.save();
+      }
+    }
+
     // Log initial submission event
     await logEvent(
       complaintId,
       'COMPLAINT_SUBMITTED',
       `Complaint registered via Citizen Portal (${inputType}).`,
-      { inputType, hasVoice, mediaCount: imageUrls.length },
-      { type: 'citizen', id: citizenId, name: 'Citizen' }
+      {
+        inputType,
+        inputModality: pipeline.inputModality,
+        detectedLanguage: pipeline.detectedLanguage,
+        hasVoice,
+        mediaCount: imageUrls.length,
+        intakeSessionId: intakeSessionId || null,
+      },
+      { type: 'citizen', id: citizenId, name: req.user.name || 'Citizen' }
     );
 
     // Asynchronously trigger AI pipeline

@@ -22,6 +22,7 @@ const WorkflowEvent = require('../models/WorkflowEvent');
 const Notification = require('../models/Notification');
 
 const llmService = require('./llmService');
+const { understandGrievance } = require('./grievanceUnderstandingService');
 const categorizationService = require('./categorizationService');
 const duplicateDetectionService = require('./duplicateDetectionService');
 const priorityService = require('./priorityService');
@@ -110,10 +111,51 @@ async function runAnalysisPipeline(complaintId) {
     await updateComplaintStatus(complaintId, 'SUBMITTED', 'UNDER_REVIEW');
     await logEvent(complaintId, 'LLM_ANALYSIS_STARTED', 'Internal automated analysis initiated.', { internal: true });
 
-    // ── Step 2: LLM Analysis (M2) ──────────────────────────────────────────
+    // ── Step 2: Unified Grievance Understanding & Optional LLM Analysis (M2) ──
+    const preResolvedCategory =
+      complaint.category && complaint.category !== 'Other' && complaint.categorizationStatus === 'completed'
+        ? complaint.category
+        : null;
+    const preservePreResolvedUnderstanding = Boolean(complaint.intakeSessionId || preResolvedCategory);
+
+    let pipelineUnderstanding = null;
     let llmResult;
     try {
-      llmResult = await llmService.analyzeComplaint(complaint.description || complaint.originalText, complaint.imageUrls);
+      const textForAnalysis =
+        complaint.intakeSessionId && complaint.description
+          ? complaint.description
+          : complaint.originalText || complaint.description;
+
+      pipelineUnderstanding = await understandGrievance({
+        text: textForAnalysis,
+        inputModality: complaint.hasVoice ? 'voice' : 'text',
+        language: complaint.language || 'auto',
+        location: complaint.location,
+        attachments: complaint.imageUrls || [],
+        hasVoice: Boolean(complaint.hasVoice),
+        includeAssessment: true,
+      });
+
+      const isLiveLlm = llmService.isConfigured();
+      llmResult = isLiveLlm
+        ? await llmService.analyzeComplaint(complaint.description || complaint.originalText, complaint.imageUrls)
+        : {
+            status: 'completed',
+            provider: pipelineUnderstanding.llmProviderUsed || null,
+            method: pipelineUnderstanding.isDeterministicFallback ? 'unified_deterministic_nlu' : 'llm',
+            result: {
+              summary: pipelineUnderstanding.understanding.summary,
+              issueType: pipelineUnderstanding.understanding.issueType,
+              affectedService: pipelineUnderstanding.understanding.affectedService,
+              requestedAction: pipelineUnderstanding.understanding.requestedAction,
+              extractedLocation: pipelineUnderstanding.understanding.extractedLocation,
+              urgencyIndicators: pipelineUnderstanding.understanding.urgencyIndicators,
+              extractedEntities: pipelineUnderstanding.understanding.extractedEntities,
+              contextualDetails: pipelineUnderstanding.understanding.contextualDetails,
+              confidence: pipelineUnderstanding.understanding.confidence,
+            },
+          };
+
       const llmFields = {
         status: llmResult.status,
         provider: llmResult.provider,
@@ -134,15 +176,29 @@ async function runAnalysisPipeline(complaintId) {
         });
       }
 
-      await Complaint.findOneAndUpdate({ complaintId }, { llmAnalysis: llmFields });
+      const langUpdate =
+        (!complaint.language || complaint.language === 'auto' || complaint.language === 'Unknown') &&
+        pipelineUnderstanding.detectedLanguage &&
+        pipelineUnderstanding.detectedLanguage !== 'Unknown'
+          ? { language: pipelineUnderstanding.detectedLanguage }
+          : {};
+
+      await Complaint.findOneAndUpdate({ complaintId }, { llmAnalysis: llmFields, ...langUpdate });
 
       await logEvent(
         complaintId,
         'LLM_ANALYSIS_COMPLETED',
         llmResult.method === 'llm'
           ? 'LLM semantic analysis completed successfully.'
-          : 'Processed via transparent civic understanding fallback parser.',
-        { llmStatus: llmResult.status, method: llmResult.method, provider: llmResult.provider, internal: true }
+          : 'Processed via unified multilingual grievance understanding pipeline.',
+        {
+          llmStatus: llmResult.status,
+          method: llmResult.method,
+          provider: llmResult.provider,
+          detectedLanguage: pipelineUnderstanding.detectedLanguage,
+          languageMethod: pipelineUnderstanding.languageProfile?.detectionMethod,
+          internal: true,
+        }
       );
     } catch (err) {
       console.error(`[Pipeline] LLM analysis error for ${complaintId}:`, err.message);
@@ -158,42 +214,67 @@ async function runAnalysisPipeline(complaintId) {
       );
     }
 
-    // ── Step 3: Categorization (M3) ─────────────────────────────────────────
+    // ── Step 3: Categorization (M3) — Never let weaker/generic analysis overwrite pre-resolved intake understanding ──
     let category = complaint.category || 'Other';
-    let subcategory = '';
+    let subcategory = complaint.subcategory || '';
     let catResult = null;
     try {
-      catResult = await categorizationService.categorizeComplaint(
-        complaint.description || complaint.originalText,
-        complaint.imageUrls
-      );
-      category = catResult.category;
-      subcategory = catResult.subcategory;
+      catResult =
+        pipelineUnderstanding?.classification ||
+        (await categorizationService.categorizeComplaint(
+          complaint.description || complaint.originalText,
+          complaint.imageUrls
+        ));
 
-      await Complaint.findOneAndUpdate(
-        { complaintId },
-        {
-          category,
-          subcategory,
-          categorizationStatus: catResult.isAmbiguous ? 'manual' : 'completed',
-          'llmAnalysis.summary': catResult.aiSummary,
-        }
-      );
-      await logEvent(
-        complaintId,
-        'CATEGORY_ASSIGNED',
-        `Category: "${category}" (${subcategory}) [Confidence: ${catResult.confidence}]. ${catResult.isAmbiguous ? 'Ambiguous: Flagged for Central Admin review.' : ''}`,
-        {
-          category,
-          subcategory,
-          confidence: catResult.confidence,
-          confidenceType: catResult.confidenceType,
-          isAmbiguous: catResult.isAmbiguous,
-          explanation: catResult.explanation,
-          method: catResult.method,
-          internal: true,
-        }
-      );
+      const shouldPreserveExistingCategory =
+        preservePreResolvedUnderstanding &&
+        preResolvedCategory &&
+        (catResult.category === 'Other' || catResult.isAmbiguous);
+
+      if (shouldPreserveExistingCategory) {
+        category = preResolvedCategory;
+        subcategory = complaint.subcategory || catResult.subcategory;
+        await logEvent(
+          complaintId,
+          'CATEGORY_ASSIGNED',
+          `Preserved pre-resolved category "${category}" (${subcategory}) from intake understanding pipeline.`,
+          {
+            category,
+            subcategory,
+            preservedPreResolved: true,
+            backgroundCandidate: catResult.category,
+            internal: true,
+          }
+        );
+      } else {
+        category = catResult.category;
+        subcategory = catResult.subcategory;
+
+        await Complaint.findOneAndUpdate(
+          { complaintId },
+          {
+            category,
+            subcategory,
+            categorizationStatus: catResult.isAmbiguous ? 'manual' : 'completed',
+            'llmAnalysis.summary': catResult.aiSummary,
+          }
+        );
+        await logEvent(
+          complaintId,
+          'CATEGORY_ASSIGNED',
+          `Category: "${category}" (${subcategory}) [Confidence: ${catResult.confidence}]. ${catResult.isAmbiguous ? 'Ambiguous: Flagged for Central Admin review.' : ''}`,
+          {
+            category,
+            subcategory,
+            confidence: catResult.confidence,
+            confidenceType: catResult.confidenceType,
+            isAmbiguous: catResult.isAmbiguous,
+            explanation: catResult.explanation,
+            method: catResult.method,
+            internal: true,
+          }
+        );
+      }
     } catch (err) {
       console.error(`[Pipeline] Categorization error for ${complaintId}:`, err.message);
       category = 'Other';
@@ -210,6 +291,9 @@ async function runAnalysisPipeline(complaintId) {
       );
     }
 
+    const assessmentText =
+      pipelineUnderstanding?.normalizedText || complaint.description || complaint.originalText;
+
     // ── Step 4: Duplicate Detection (M4) ────────────────────────────────────
     try {
       const recentComplaints = await Complaint.find({
@@ -219,7 +303,7 @@ async function runAnalysisPipeline(complaintId) {
       }).limit(50);
 
       const dupResult = await duplicateDetectionService.checkDuplicate(
-        complaint.description || complaint.originalText,
+        assessmentText,
         complaint.location,
         recentComplaints,
         { category, subcategory, currentComplaintId: complaintId }
@@ -268,7 +352,7 @@ async function runAnalysisPipeline(complaintId) {
     try {
       priorityResult = await priorityService.predictPriority(
         category,
-        complaint.description || complaint.originalText,
+        assessmentText,
         complaint.location,
         complaint.hasVoice || (complaint.imageUrls?.length > 0)
       );
@@ -307,7 +391,7 @@ async function runAnalysisPipeline(complaintId) {
     try {
       const recResult = await routingService.recommendDepartments(
         category,
-        complaint.description || complaint.originalText
+        assessmentText
       );
 
       const updateFields = {

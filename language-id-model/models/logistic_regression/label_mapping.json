@@ -1,0 +1,20 @@
+{
+  "target_classes": [
+    "Tamil",
+    "English",
+    "Tanglish",
+    "Tamil-English (Code-Mixed)"
+  ],
+  "label_to_id": {
+    "Tamil": 0,
+    "English": 1,
+    "Tanglish": 2,
+    "Tamil-English (Code-Mixed)": 3
+  },
+  "id_to_label": {
+    "0": "Tamil",
+    "1": "English",
+    "2": "Tanglish",
+    "3": "Tamil-English (Code-Mixed)"
+  }
+}

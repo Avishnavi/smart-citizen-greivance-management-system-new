@@ -1,0 +1,784 @@
+{
+  "evaluation_notes": {
+    "baseline_model": "AI4Bharat IndicLID v1.0 (IndicLID-FTN + IndicLID-FTR + IndicLID-BERT)",
+    "thresholds": {
+      "input_threshold": 0.5,
+      "roman_lid_threshold": 0.6
+    },
+    "excluded_from_intake500": 22,
+    "exclusion_reasons": {
+      "standalone_location_reply_no_codemix_evidence": 3,
+      "conversation_label_mismatch_english_only_utterance": 15,
+      "within_split_exact_duplicate": 3,
+      "cross_split_exact_duplicate_with_train": 1
+    },
+    "no_tuning_on_frozen_sets": true
+  },
+  "clean_all_770": {
+    "evaluated_samples": 770,
+    "correct_4class": 458,
+    "accuracy_4class": 0.5948,
+    "macro_precision": 0.5999,
+    "macro_recall": 0.5748,
+    "macro_f1": 0.5733,
+    "per_class": {
+      "Tamil": {
+        "support": 195,
+        "tp": 195,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.9898,
+        "recall": 1.0,
+        "f1": 0.9949
+      },
+      "English": {
+        "support": 204,
+        "tp": 196,
+        "fp": 58,
+        "fn": 8,
+        "precision": 0.7717,
+        "recall": 0.9608,
+        "f1": 0.8559
+      },
+      "Tanglish": {
+        "support": 198,
+        "tp": 67,
+        "fp": 38,
+        "fn": 131,
+        "precision": 0.6381,
+        "recall": 0.3384,
+        "f1": 0.4422
+      },
+      "Tamil-English (Code-Mixed)": {
+        "support": 173,
+        "tp": 0,
+        "fp": 0,
+        "fn": 173,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "native_script_breakdown": {
+      "samples": 195,
+      "correct": 195,
+      "accuracy": 1.0
+    },
+    "roman_and_mixed_breakdown": {
+      "samples": 575,
+      "correct_4class": 263,
+      "accuracy_4class": 0.4574
+    },
+    "model_stage_counts": {
+      "IndicLID-FTR": 500,
+      "IndicLID-BERT": 73,
+      "IndicLID-FTN": 197
+    },
+    "confusion_matrix_4class": {
+      "Tamil": {
+        "Tamil": 195,
+        "English": 0,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 0
+      },
+      "English": {
+        "Tamil": 0,
+        "English": 196,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 8
+      },
+      "Tanglish": {
+        "Tamil": 0,
+        "English": 1,
+        "Tanglish": 67,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 130
+      },
+      "Tamil-English (Code-Mixed)": {
+        "Tamil": 2,
+        "English": 57,
+        "Tanglish": 38,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 76
+      }
+    },
+    "raw_indiclid_label_breakdown": {
+      "Tamil": {
+        "tam_Tamil": 195
+      },
+      "English": {
+        "eng_Latn": 196,
+        "other": 3,
+        "kas_Latn": 2,
+        "tel_Latn": 2,
+        "ben_Latn": 1
+      },
+      "Tanglish": {
+        "mal_Latn": 101,
+        "tam_Latn": 67,
+        "tel_Latn": 16,
+        "other": 8,
+        "san_Latn": 3,
+        "ben_Latn": 2,
+        "eng_Latn": 1
+      },
+      "Tamil-English (Code-Mixed)": {
+        "eng_Latn": 57,
+        "mal_Latn": 42,
+        "tam_Latn": 38,
+        "other": 19,
+        "tel_Latn": 8,
+        "ben_Latn": 3,
+        "tam_Tamil": 2,
+        "kas_Latn": 2,
+        "kan_Latn": 1,
+        "snd_Latn": 1
+      }
+    }
+  },
+  "clean_validation_122": {
+    "evaluated_samples": 122,
+    "correct_4class": 55,
+    "accuracy_4class": 0.4508,
+    "macro_precision": 0.5413,
+    "macro_recall": 0.5774,
+    "macro_f1": 0.5375,
+    "per_class": {
+      "Tamil": {
+        "support": 21,
+        "tp": 21,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "English": {
+        "support": 21,
+        "tp": 21,
+        "fp": 14,
+        "fn": 0,
+        "precision": 0.6,
+        "recall": 1.0,
+        "f1": 0.75
+      },
+      "Tanglish": {
+        "support": 42,
+        "tp": 13,
+        "fp": 10,
+        "fn": 29,
+        "precision": 0.5652,
+        "recall": 0.3095,
+        "f1": 0.4
+      },
+      "Tamil-English (Code-Mixed)": {
+        "support": 38,
+        "tp": 0,
+        "fp": 0,
+        "fn": 38,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "native_script_breakdown": {
+      "samples": 21,
+      "correct": 21,
+      "accuracy": 1.0
+    },
+    "roman_and_mixed_breakdown": {
+      "samples": 101,
+      "correct_4class": 34,
+      "accuracy_4class": 0.3366
+    },
+    "model_stage_counts": {
+      "IndicLID-FTR": 89,
+      "IndicLID-BERT": 12,
+      "IndicLID-FTN": 21
+    },
+    "confusion_matrix_4class": {
+      "Tamil": {
+        "Tamil": 21,
+        "English": 0,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 0
+      },
+      "English": {
+        "Tamil": 0,
+        "English": 21,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 0
+      },
+      "Tanglish": {
+        "Tamil": 0,
+        "English": 0,
+        "Tanglish": 13,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 29
+      },
+      "Tamil-English (Code-Mixed)": {
+        "Tamil": 0,
+        "English": 14,
+        "Tanglish": 10,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 14
+      }
+    },
+    "raw_indiclid_label_breakdown": {
+      "Tamil": {
+        "tam_Tamil": 21
+      },
+      "English": {
+        "eng_Latn": 21
+      },
+      "Tanglish": {
+        "mal_Latn": 23,
+        "tam_Latn": 13,
+        "other": 3,
+        "san_Latn": 1,
+        "ben_Latn": 1,
+        "tel_Latn": 1
+      },
+      "Tamil-English (Code-Mixed)": {
+        "eng_Latn": 14,
+        "tam_Latn": 10,
+        "mal_Latn": 7,
+        "other": 5,
+        "tel_Latn": 1,
+        "ben_Latn": 1
+      }
+    }
+  },
+  "clean_train_648": {
+    "evaluated_samples": 648,
+    "correct_4class": 403,
+    "accuracy_4class": 0.6219,
+    "macro_precision": 0.6116,
+    "macro_recall": 0.5756,
+    "macro_f1": 0.5797,
+    "per_class": {
+      "Tamil": {
+        "support": 174,
+        "tp": 174,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.9886,
+        "recall": 1.0,
+        "f1": 0.9943
+      },
+      "English": {
+        "support": 183,
+        "tp": 175,
+        "fp": 44,
+        "fn": 8,
+        "precision": 0.7991,
+        "recall": 0.9563,
+        "f1": 0.8706
+      },
+      "Tanglish": {
+        "support": 156,
+        "tp": 54,
+        "fp": 28,
+        "fn": 102,
+        "precision": 0.6585,
+        "recall": 0.3462,
+        "f1": 0.4538
+      },
+      "Tamil-English (Code-Mixed)": {
+        "support": 135,
+        "tp": 0,
+        "fp": 0,
+        "fn": 135,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "native_script_breakdown": {
+      "samples": 174,
+      "correct": 174,
+      "accuracy": 1.0
+    },
+    "roman_and_mixed_breakdown": {
+      "samples": 474,
+      "correct_4class": 229,
+      "accuracy_4class": 0.4831
+    },
+    "model_stage_counts": {
+      "IndicLID-FTR": 411,
+      "IndicLID-BERT": 61,
+      "IndicLID-FTN": 176
+    },
+    "confusion_matrix_4class": {
+      "Tamil": {
+        "Tamil": 174,
+        "English": 0,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 0
+      },
+      "English": {
+        "Tamil": 0,
+        "English": 175,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 8
+      },
+      "Tanglish": {
+        "Tamil": 0,
+        "English": 1,
+        "Tanglish": 54,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 101
+      },
+      "Tamil-English (Code-Mixed)": {
+        "Tamil": 2,
+        "English": 43,
+        "Tanglish": 28,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 62
+      }
+    },
+    "raw_indiclid_label_breakdown": {
+      "Tamil": {
+        "tam_Tamil": 174
+      },
+      "English": {
+        "eng_Latn": 175,
+        "other": 3,
+        "kas_Latn": 2,
+        "tel_Latn": 2,
+        "ben_Latn": 1
+      },
+      "Tanglish": {
+        "mal_Latn": 78,
+        "tam_Latn": 54,
+        "tel_Latn": 15,
+        "other": 5,
+        "san_Latn": 2,
+        "eng_Latn": 1,
+        "ben_Latn": 1
+      },
+      "Tamil-English (Code-Mixed)": {
+        "eng_Latn": 43,
+        "mal_Latn": 35,
+        "tam_Latn": 28,
+        "other": 14,
+        "tel_Latn": 7,
+        "tam_Tamil": 2,
+        "ben_Latn": 2,
+        "kas_Latn": 2,
+        "kan_Latn": 1,
+        "snd_Latn": 1
+      }
+    }
+  },
+  "diagnostic_3class_without_codemixed": {
+    "clean_non_codemix_all": {
+      "evaluated_samples": 597,
+      "correct_4class": 458,
+      "accuracy_4class": 0.7672,
+      "macro_precision": 0.9983,
+      "macro_recall": 0.7664,
+      "macro_f1": 0.8277,
+      "per_class": {
+        "Tamil": {
+          "support": 195,
+          "tp": 195,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "English": {
+          "support": 204,
+          "tp": 196,
+          "fp": 1,
+          "fn": 8,
+          "precision": 0.9949,
+          "recall": 0.9608,
+          "f1": 0.9776
+        },
+        "Tanglish": {
+          "support": 198,
+          "tp": 67,
+          "fp": 0,
+          "fn": 131,
+          "precision": 1.0,
+          "recall": 0.3384,
+          "f1": 0.5057
+        }
+      },
+      "native_script_breakdown": {
+        "samples": 195,
+        "correct": 195,
+        "accuracy": 1.0
+      },
+      "roman_and_mixed_breakdown": {
+        "samples": 402,
+        "correct_4class": 263,
+        "accuracy_4class": 0.6542
+      },
+      "model_stage_counts": {
+        "IndicLID-FTR": 377,
+        "IndicLID-BERT": 25,
+        "IndicLID-FTN": 195
+      },
+      "confusion_matrix_4class": {
+        "Tamil": {
+          "Tamil": 195,
+          "English": 0,
+          "Tanglish": 0,
+          "Tamil-English (Code-Mixed)": 0,
+          "Unmapped_NonTarget": 0
+        },
+        "English": {
+          "Tamil": 0,
+          "English": 196,
+          "Tanglish": 0,
+          "Tamil-English (Code-Mixed)": 0,
+          "Unmapped_NonTarget": 8
+        },
+        "Tanglish": {
+          "Tamil": 0,
+          "English": 1,
+          "Tanglish": 67,
+          "Tamil-English (Code-Mixed)": 0,
+          "Unmapped_NonTarget": 130
+        }
+      },
+      "raw_indiclid_label_breakdown": {
+        "Tamil": {
+          "tam_Tamil": 195
+        },
+        "English": {
+          "eng_Latn": 196,
+          "other": 3,
+          "kas_Latn": 2,
+          "tel_Latn": 2,
+          "ben_Latn": 1
+        },
+        "Tanglish": {
+          "mal_Latn": 101,
+          "tam_Latn": 67,
+          "tel_Latn": 16,
+          "other": 8,
+          "san_Latn": 3,
+          "ben_Latn": 2,
+          "eng_Latn": 1
+        }
+      }
+    },
+    "clean_non_codemix_validation": {
+      "evaluated_samples": 84,
+      "correct_4class": 55,
+      "accuracy_4class": 0.6548,
+      "macro_precision": 1.0,
+      "macro_recall": 0.7698,
+      "macro_f1": 0.8242,
+      "per_class": {
+        "Tamil": {
+          "support": 21,
+          "tp": 21,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "English": {
+          "support": 21,
+          "tp": 21,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "Tanglish": {
+          "support": 42,
+          "tp": 13,
+          "fp": 0,
+          "fn": 29,
+          "precision": 1.0,
+          "recall": 0.3095,
+          "f1": 0.4727
+        }
+      },
+      "native_script_breakdown": {
+        "samples": 21,
+        "correct": 21,
+        "accuracy": 1.0
+      },
+      "roman_and_mixed_breakdown": {
+        "samples": 63,
+        "correct_4class": 34,
+        "accuracy_4class": 0.5397
+      },
+      "model_stage_counts": {
+        "IndicLID-FTR": 60,
+        "IndicLID-BERT": 3,
+        "IndicLID-FTN": 21
+      },
+      "confusion_matrix_4class": {
+        "Tamil": {
+          "Tamil": 21,
+          "English": 0,
+          "Tanglish": 0,
+          "Tamil-English (Code-Mixed)": 0,
+          "Unmapped_NonTarget": 0
+        },
+        "English": {
+          "Tamil": 0,
+          "English": 21,
+          "Tanglish": 0,
+          "Tamil-English (Code-Mixed)": 0,
+          "Unmapped_NonTarget": 0
+        },
+        "Tanglish": {
+          "Tamil": 0,
+          "English": 0,
+          "Tanglish": 13,
+          "Tamil-English (Code-Mixed)": 0,
+          "Unmapped_NonTarget": 29
+        }
+      },
+      "raw_indiclid_label_breakdown": {
+        "Tamil": {
+          "tam_Tamil": 21
+        },
+        "English": {
+          "eng_Latn": 21
+        },
+        "Tanglish": {
+          "mal_Latn": 23,
+          "tam_Latn": 13,
+          "other": 3,
+          "san_Latn": 1,
+          "ben_Latn": 1,
+          "tel_Latn": 1
+        }
+      }
+    }
+  },
+  "frozen_base14": {
+    "evaluated_samples": 14,
+    "correct_4class": 9,
+    "accuracy_4class": 0.6429,
+    "macro_precision": 0.5,
+    "macro_recall": 0.4318,
+    "macro_f1": 0.4605,
+    "per_class": {
+      "Tamil": {
+        "support": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "English": {
+        "support": 11,
+        "tp": 8,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1.0,
+        "recall": 0.7273,
+        "f1": 0.8421
+      },
+      "Tanglish": {
+        "support": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "Tamil-English (Code-Mixed)": {
+        "support": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "native_script_breakdown": {
+      "samples": 1,
+      "correct": 1,
+      "accuracy": 1.0
+    },
+    "roman_and_mixed_breakdown": {
+      "samples": 13,
+      "correct_4class": 8,
+      "accuracy_4class": 0.6154
+    },
+    "model_stage_counts": {
+      "IndicLID-FTR": 11,
+      "IndicLID-FTN": 1,
+      "IndicLID-BERT": 2
+    },
+    "confusion_matrix_4class": {
+      "Tamil": {
+        "Tamil": 1,
+        "English": 0,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 0
+      },
+      "English": {
+        "Tamil": 0,
+        "English": 8,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 3
+      },
+      "Tanglish": {
+        "Tamil": 0,
+        "English": 0,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 1
+      },
+      "Tamil-English (Code-Mixed)": {
+        "Tamil": 0,
+        "English": 0,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 1
+      }
+    },
+    "raw_indiclid_label_breakdown": {
+      "Tamil": {
+        "tam_Tamil": 1
+      },
+      "English": {
+        "eng_Latn": 8,
+        "urd_Latn": 1,
+        "kok_Latn": 1,
+        "tel_Latn": 1
+      },
+      "Tanglish": {
+        "mal_Latn": 1
+      },
+      "Tamil-English (Code-Mixed)": {
+        "other": 1
+      }
+    }
+  },
+  "frozen_independent12_turns": {
+    "evaluated_samples": 18,
+    "correct_4class": 13,
+    "accuracy_4class": 0.7222,
+    "macro_precision": 0.7188,
+    "macro_recall": 0.5687,
+    "macro_f1": 0.6116,
+    "per_class": {
+      "Tamil": {
+        "support": 4,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "English": {
+        "support": 8,
+        "tp": 7,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.875,
+        "recall": 0.875,
+        "f1": 0.875
+      },
+      "Tanglish": {
+        "support": 5,
+        "tp": 2,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1.0,
+        "recall": 0.4,
+        "f1": 0.5714
+      },
+      "Tamil-English (Code-Mixed)": {
+        "support": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "native_script_breakdown": {
+      "samples": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    },
+    "roman_and_mixed_breakdown": {
+      "samples": 14,
+      "correct_4class": 9,
+      "accuracy_4class": 0.6429
+    },
+    "model_stage_counts": {
+      "IndicLID-FTN": 4,
+      "IndicLID-FTR": 13,
+      "IndicLID-BERT": 1
+    },
+    "confusion_matrix_4class": {
+      "Tamil": {
+        "Tamil": 4,
+        "English": 0,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 0
+      },
+      "English": {
+        "Tamil": 0,
+        "English": 7,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 1
+      },
+      "Tanglish": {
+        "Tamil": 0,
+        "English": 0,
+        "Tanglish": 2,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 3
+      },
+      "Tamil-English (Code-Mixed)": {
+        "Tamil": 0,
+        "English": 1,
+        "Tanglish": 0,
+        "Tamil-English (Code-Mixed)": 0,
+        "Unmapped_NonTarget": 0
+      }
+    },
+    "raw_indiclid_label_breakdown": {
+      "Tamil": {
+        "tam_Tamil": 4
+      },
+      "English": {
+        "eng_Latn": 7,
+        "ben_Latn": 1
+      },
+      "Tanglish": {
+        "mal_Latn": 3,
+        "tam_Latn": 2
+      },
+      "Tamil-English (Code-Mixed)": {
+        "eng_Latn": 1
+      }
+    }
+  }
+}

@@ -149,6 +149,19 @@ const ComplaintSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    intakeSessionId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    intakeIssueKey: {
+      type: String,
+      default: null,
+    },
+    pipelineDispatchedAt: {
+      type: Date,
+      default: null,
+    },
 
     // Input
     originalText: { type: String, default: '' },
@@ -277,6 +290,10 @@ ComplaintSchema.index({ citizenRef: 1, createdAt: -1 });
 ComplaintSchema.index({ 'routing.departmentId': 1, status: 1 });
 ComplaintSchema.index({ 'location.latitude': 1, 'location.longitude': 1 });
 ComplaintSchema.index({ expectedResolutionTime: 1 });
+ComplaintSchema.index(
+  { intakeIssueKey: 1 },
+  { unique: true, partialFilterExpression: { intakeIssueKey: { $type: 'string' } } }
+);
 
 // ─── Virtuals ────────────────────────────────────────────────────────────────
 
@@ -288,29 +305,131 @@ ComplaintSchema.virtual('tasks', {
 
 // ─── Statics ─────────────────────────────────────────────────────────────────
 
-ComplaintSchema.statics.generateComplaintId = async function () {
-  const year = new Date().getFullYear();
-  const complaints = await this.find({ complaintId: new RegExp(`^CMP-${year}-`) }, { complaintId: 1 })
-    .sort({ complaintId: -1 })
-    .limit(20);
+function getComplaintSequenceModels() {
+  return {
+    Counter: mongoose.models.Counter || require('./Counter'),
+    Escalation: mongoose.models.Escalation || require('./Escalation'),
+    WorkflowEvent: mongoose.models.WorkflowEvent || require('./WorkflowEvent'),
+    ComplaintTask: mongoose.models.ComplaintTask || require('./ComplaintTask'),
+    Notification: mongoose.models.Notification || require('./Notification'),
+    Resolution: mongoose.models.Resolution || require('./Resolution'),
+    ComplaintMessage: mongoose.models.ComplaintMessage || require('./ComplaintMessage'),
+    IntakeConversation: mongoose.models.IntakeConversation || require('./IntakeConversation'),
+  };
+}
 
-  let maxSeq = 1000;
-  for (const c of complaints) {
-    if (c.complaintId) {
-      const parts = c.complaintId.split('-');
-      const num = parseInt(parts[2], 10);
-      if (!isNaN(num) && num > maxSeq) {
-        maxSeq = num;
+function parseComplaintSeqForYear(complaintId, year) {
+  if (!complaintId || typeof complaintId !== 'string') return null;
+  const match = complaintId.trim().match(new RegExp(`^CMP-${year}-(\\d+)$`));
+  if (!match) return null;
+  const num = parseInt(match[1], 10);
+  return Number.isFinite(num) && num >= 0 ? num : null;
+}
+
+async function scanMaxSeq(model, fieldName, year, isArrayField = false) {
+  const idRegex = new RegExp(`^CMP-${year}-\\d+$`);
+  const docs = isArrayField
+    ? await model.find({ [fieldName]: idRegex }, { [fieldName]: 1 }).lean()
+    : await model.find({ [fieldName]: idRegex }, { [fieldName]: 1 }).sort({ [fieldName]: -1 }).limit(100).lean();
+
+  let max = 0;
+  for (const doc of docs) {
+    const val = doc[fieldName];
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        const parsed = parseComplaintSeqForYear(item, year);
+        if (parsed !== null && parsed > max) max = parsed;
       }
+    } else {
+      const parsed = parseComplaintSeqForYear(val, year);
+      if (parsed !== null && parsed > max) max = parsed;
     }
   }
+  return max;
+}
 
-  let nextSeq = maxSeq + 1;
-  let candidate = `CMP-${year}-${String(nextSeq).padStart(6, '0')}`;
-  while (await this.exists({ complaintId: candidate })) {
-    nextSeq++;
-    candidate = `CMP-${year}-${String(nextSeq).padStart(6, '0')}`;
+ComplaintSchema.statics.computeHighestIssuedComplaintSeq = async function (targetYear) {
+  const year = targetYear || new Date().getFullYear();
+  const models = getComplaintSequenceModels();
+  const maxima = await Promise.all([
+    scanMaxSeq(this, 'complaintId', year, false),
+    scanMaxSeq(models.Escalation, 'complaintId', year, false),
+    scanMaxSeq(models.WorkflowEvent, 'complaintId', year, false),
+    scanMaxSeq(models.ComplaintTask, 'complaintId', year, false),
+    scanMaxSeq(models.Notification, 'complaintId', year, false),
+    scanMaxSeq(models.Resolution, 'complaintId', year, false),
+    scanMaxSeq(models.ComplaintMessage, 'complaintId', year, false),
+    scanMaxSeq(models.IntakeConversation, 'submittedComplaintIds', year, true),
+  ]);
+  return Math.max(1000, ...maxima);
+};
+
+ComplaintSchema.statics.checkComplaintIdCollision = async function (candidate) {
+  const models = getComplaintSequenceModels();
+  const hits = await Promise.all([
+    this.exists({ complaintId: candidate }).then((h) => (h ? 'Complaint' : null)),
+    models.Escalation.exists({ complaintId: candidate }).then((h) => (h ? 'Escalation' : null)),
+    models.WorkflowEvent.exists({ complaintId: candidate }).then((h) => (h ? 'WorkflowEvent' : null)),
+    models.ComplaintTask.exists({ complaintId: candidate }).then((h) => (h ? 'ComplaintTask' : null)),
+    models.Notification.exists({ complaintId: candidate }).then((h) => (h ? 'Notification' : null)),
+    models.Resolution.exists({ complaintId: candidate }).then((h) => (h ? 'Resolution' : null)),
+    models.ComplaintMessage.exists({ complaintId: candidate }).then((h) => (h ? 'ComplaintMessage' : null)),
+    models.IntakeConversation.exists({ submittedComplaintIds: candidate }).then((h) =>
+      h ? 'IntakeConversation' : null
+    ),
+  ]);
+  return hits.find(Boolean) || null;
+};
+
+ComplaintSchema.statics.generateComplaintId = async function (targetYear) {
+  const year = targetYear || new Date().getFullYear();
+  const { Counter } = getComplaintSequenceModels();
+  const counterKey = `complaint_${year}`;
+
+  let counterDoc = await Counter.findOneAndUpdate(
+    { _id: counterKey },
+    { $inc: { seq: 1 } },
+    { new: true }
+  );
+
+  // Concurrent-safe lazy initialization beyond the highest ID across ALL collections (including orphans)
+  if (!counterDoc) {
+    const baselineSeq = await this.computeHighestIssuedComplaintSeq(year);
+    try {
+      await Counter.updateOne(
+        { _id: counterKey },
+        { $setOnInsert: { _id: counterKey, seq: baselineSeq } },
+        { upsert: true }
+      );
+    } catch (upsertErr) {
+      if (upsertErr.code !== 11000) throw upsertErr;
+    }
+
+    counterDoc = await Counter.findOneAndUpdate(
+      { _id: counterKey },
+      { $inc: { seq: 1 } },
+      { new: true }
+    );
   }
+
+  if (!counterDoc || typeof counterDoc.seq !== 'number') {
+    throw new Error(`Unable to increment complaint sequence counter for ${year}.`);
+  }
+
+  const candidate = `CMP-${year}-${String(counterDoc.seq).padStart(6, '0')}`;
+  const collidingCollection = await this.checkComplaintIdCollision(candidate);
+  if (collidingCollection) {
+    const err = new Error(
+      `Complaint ID collision detected for ${candidate} in ${collidingCollection}. Aborting to prevent overwriting existing records.`
+    );
+    err.code = 'COMPLAINT_ID_COLLISION';
+    err.status = 409;
+    err.statusCode = 409;
+    err.complaintId = candidate;
+    err.collidingCollection = collidingCollection;
+    throw err;
+  }
+
   return candidate;
 };
 

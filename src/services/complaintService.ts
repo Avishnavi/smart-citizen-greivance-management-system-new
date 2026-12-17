@@ -17,8 +17,6 @@ import type {
   EligibleGroupStaffResponse,
 } from '../types';
 import { fetchApi } from './api';
-import { INITIAL_COMPLAINTS } from '../mock/complaints';
-import { runFullAIAnalysis } from './aiService';
 import { toCanonicalIso } from '../utils/dateUtils';
 
 export interface CreateComplaintInput {
@@ -28,6 +26,9 @@ export interface CreateComplaintInput {
   originalText?: string;
   language?: string;
   inputType?: string;
+  inputModality?: 'text' | 'voice' | 'chat';
+  intakeSessionId?: string;
+  intakeState?: Record<string, any> | null;
   hasVoice?: boolean;
   voiceUrl?: string;
   voiceDuration?: number;
@@ -394,11 +395,13 @@ export async function createNewComplaint(input: CreateComplaintInput): Promise<C
   const priorityUpper = (input.priority || 'MEDIUM').toUpperCase();
 
   const payload = {
-    citizenId: input.citizenId || input.userId || 'CIT-8842',
     description: input.description,
     originalText: input.originalText || input.description,
-    language: input.language || 'English',
+    language: input.language || 'auto',
     inputType: input.hasVoice && input.imageUrls?.length ? 'text+voice+image' : input.hasVoice ? 'voice' : input.imageUrls?.length ? 'image' : 'text',
+    inputModality: input.inputModality || (input.hasVoice ? 'voice' : 'text'),
+    intakeSessionId: input.intakeSessionId || undefined,
+    intakeState: input.intakeState || undefined,
     hasVoice: Boolean(input.hasVoice),
     voiceUrl: input.voiceUrl,
     voiceDuration: input.voiceDuration,
@@ -461,24 +464,41 @@ export async function upvoteOrAddReportToExisting(
 }
 
 /**
- * Run multi-modal preview analysis on complaint wizard Step 3
+ * Run unified backend AI analysis preview on complaint wizard Step 3.
+ * Never fabricates mock duplicates or fake predictions when backend is unavailable.
  */
 export async function fetchPreviewAnalysis(
   description: string,
   location: LocationCoords,
   imageUrls: string[] = [],
-  hasVoice = false
+  hasVoice = false,
+  options: {
+    originalText?: string;
+    inputModality?: 'text' | 'voice' | 'chat';
+    language?: string;
+    intakeState?: Record<string, any> | null;
+  } = {}
 ): Promise<AIAnalysisResult> {
   try {
     const res = await fetchApi<AIAnalysisResult>('/ai/preview-analysis', {
       method: 'POST',
-      body: JSON.stringify({ description, location, imageUrls, hasVoice }),
+      body: JSON.stringify({
+        description,
+        originalText: options.originalText || description,
+        location,
+        imageUrls,
+        hasVoice,
+        inputModality: options.inputModality || (hasVoice ? 'voice' : 'text'),
+        language: options.language || 'auto',
+        intakeState: options.intakeState || null,
+      }),
     });
     return res;
-  } catch (err) {
-    console.warn('API preview analysis failed — using fallback client inference:', err);
-    // Fallback to local inference
-    return runFullAIAnalysis(description, location, INITIAL_COMPLAINTS, imageUrls, hasVoice);
+  } catch (err: any) {
+    throw new Error(
+      err?.message ||
+        'Backend AI analysis service is unavailable. Your draft is preserved — please retry.'
+    );
   }
 }
 

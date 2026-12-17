@@ -1,0 +1,57 @@
+# Isolated Python virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode and cache files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Downloaded model weights and training checkpoints
+models/*
+checkpoints/
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.onnx
+*.ftz
+
+# Large raw and processed dataset files
+data/raw/
+data/external/raw/
+data/processed/
+*.parquet
+*.arrow
+*.tsv
+*.csv
+*.jsonl
+
+# Temporary training outputs and logs
+runs/
+wandb/
+logs/
+tmp/
+temp/
+*.log
+reports/*.tmp
+
+# Explicitly track lightweight trained Model A (TF-IDF + Logistic Regression) artifacts
+!models/logistic_regression/
+!models/logistic_regression/**
+!models/logistic_regression/*.jsonl
+
+# Explicitly track our own synthetic processed splits & annotation guidelines derived from intake500Dataset.json
+!data/processed/
+!data/processed/**

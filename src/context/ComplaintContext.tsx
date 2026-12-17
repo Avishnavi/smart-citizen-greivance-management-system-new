@@ -19,9 +19,22 @@ import {
 import { useNotifications } from './NotificationContext';
 import { useAuth } from './AuthContext';
 import { INITIAL_COMPLAINTS } from '../mock/complaints';
+import {
+  claimPendingGuestSession,
+  clearStoredIntakeSessions,
+  EXPLICIT_LOGOUT_EVENT,
+  type IntakeExtractedState,
+} from '../services/intakeService';
+
+export const DRAFT_STORAGE_KEY = 'smart_city_pending_complaint_draft_v1';
 
 export interface ComplaintDraft {
   description: string;
+  originalText?: string;
+  language?: string;
+  inputModality?: 'text' | 'voice' | 'chat';
+  intakeSessionId?: string | null;
+  intakeState?: IntakeExtractedState | null;
   voiceUrl?: string;
   voiceBlob?: Blob | string;
   voiceDuration?: number;
@@ -50,12 +63,76 @@ const INITIAL_DRAFT: ComplaintDraft = {
   aiAnalysis: null,
 };
 
+interface PersistedDraftEnvelope {
+  draft: Omit<ComplaintDraft, 'voiceBlob'>;
+  pendingStep?: number | null;
+  pendingMode?: 'conversational' | 'manual' | null;
+}
+
+function loadPersistedEnvelope(): PersistedDraftEnvelope | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.draft && typeof parsed.draft === 'object') {
+      return {
+        draft: {
+          ...INITIAL_DRAFT,
+          ...parsed.draft,
+          location: { ...DEFAULT_LOCATION, ...(parsed.draft.location || {}) },
+          imageUrls: Array.isArray(parsed.draft.imageUrls) ? parsed.draft.imageUrls : [],
+        },
+        pendingStep: typeof parsed.pendingStep === 'number' ? parsed.pendingStep : null,
+        pendingMode:
+          parsed.pendingMode === 'conversational' || parsed.pendingMode === 'manual'
+            ? parsed.pendingMode
+            : null,
+      };
+    }
+  } catch {
+    // ignore corrupt draft cache
+  }
+  return null;
+}
+
+function savePersistedEnvelope(
+  draftObj: ComplaintDraft,
+  pendingStep: number | null,
+  pendingMode: 'conversational' | 'manual' | null
+) {
+  try {
+    const { voiceBlob: _omitBlob, ...serializableDraft } = draftObj;
+    const hasContent =
+      Boolean(serializableDraft.description?.trim()) ||
+      Boolean(serializableDraft.originalText?.trim()) ||
+      serializableDraft.imageUrls.length > 0 ||
+      Boolean(serializableDraft.intakeSessionId) ||
+      Boolean(pendingStep);
+
+    if (!hasContent) {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      return;
+    }
+
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({ draft: serializableDraft, pendingStep, pendingMode })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 interface ComplaintContextType {
   complaints: Complaint[];
   draft: ComplaintDraft;
   isLoading: boolean;
   isAnalyzing: boolean;
+  analysisError: string | null;
   isSubmitting: boolean;
+  pendingStep: number | null;
+  pendingMode: 'conversational' | 'manual' | null;
+  setPendingNavigation: (step: number | null, mode?: 'conversational' | 'manual' | null) => void;
   updateDraft: (updates: Partial<ComplaintDraft>) => void;
   resetDraft: () => void;
   analyzeDraftAI: () => Promise<AIAnalysisResult | null>;
@@ -74,10 +151,16 @@ interface ComplaintContextType {
 const ComplaintContext = createContext<ComplaintContextType | undefined>(undefined);
 
 export const ComplaintProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialEnvelope = React.useMemo(() => loadPersistedEnvelope(), []);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
-  const [draft, setDraft] = useState<ComplaintDraft>(INITIAL_DRAFT);
+  const [draft, setDraft] = useState<ComplaintDraft>(initialEnvelope?.draft || INITIAL_DRAFT);
+  const [pendingStep, setPendingStep] = useState<number | null>(initialEnvelope?.pendingStep ?? null);
+  const [pendingMode, setPendingMode] = useState<'conversational' | 'manual' | null>(
+    initialEnvelope?.pendingMode ?? null
+  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { addNotification } = useNotifications();
@@ -100,45 +183,113 @@ export const ComplaintProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     refreshComplaints();
   }, [refreshComplaints, user?.id]);
 
-  const updateDraft = (updates: Partial<ComplaintDraft>) => {
-    setDraft((prev) => ({ ...prev, ...updates }));
-  };
+  // Automatically claim any active guest intake session once citizen logs in
+  useEffect(() => {
+    if (user?.role !== 'citizen') return;
+    let active = true;
+    claimPendingGuestSession().then((claimed) => {
+      if (!active || !claimed) return;
+      setDraft((prev) => {
+        const next: ComplaintDraft = {
+          ...prev,
+          intakeSessionId: claimed.sessionId,
+          intakeState: claimed.extractedState || prev.intakeState,
+          language: claimed.extractedState?.language || prev.language,
+          description: prev.description || claimed.extractedState?.description || '',
+          originalText:
+            prev.originalText ||
+            claimed.extractedState?.originalMessages?.join(' | ') ||
+            claimed.extractedState?.description ||
+            '',
+        };
+        savePersistedEnvelope(next, pendingStep, pendingMode);
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.role]);
 
-  const resetDraft = () => {
-    setDraft({
-      ...INITIAL_DRAFT,
-      location: DEFAULT_LOCATION,
+  const updateDraft = (updates: Partial<ComplaintDraft>) => {
+    setDraft((prev) => {
+      const next = { ...prev, ...updates };
+      savePersistedEnvelope(next, pendingStep, pendingMode);
+      return next;
     });
   };
 
+  const setPendingNavigation = (step: number | null, mode: 'conversational' | 'manual' | null = null) => {
+    setPendingStep(step);
+    setPendingMode(mode);
+    savePersistedEnvelope(draft, step, mode);
+  };
+
+  const resetDraft = () => {
+    const clean = {
+      ...INITIAL_DRAFT,
+      location: DEFAULT_LOCATION,
+    };
+    setDraft(clean);
+    setPendingStep(null);
+    setPendingMode(null);
+    setAnalysisError(null);
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    clearStoredIntakeSessions();
+  };
+
+  // Clear in-memory & localStorage draft cleanly only upon explicit user logout
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleExplicitLogout = () => {
+      resetDraft();
+    };
+    window.addEventListener(EXPLICIT_LOGOUT_EVENT, handleExplicitLogout);
+    return () => {
+      window.removeEventListener(EXPLICIT_LOGOUT_EVENT, handleExplicitLogout);
+    };
+  }, []);
+
   const analyzeDraftAI = async (): Promise<AIAnalysisResult | null> => {
-    if (!draft.description && !draft.voiceBlob && draft.imageUrls.length === 0) {
+    if (!draft.description && !draft.originalText && !draft.voiceBlob && draft.imageUrls.length === 0) {
       return null;
     }
 
     setIsAnalyzing(true);
+    setAnalysisError(null);
     try {
       const textToAnalyze =
-        draft.description || 'Civic issue reported with audio recording and photographic evidence.';
+        draft.description ||
+        draft.originalText ||
+        'Civic issue reported with audio recording and photographic evidence.';
 
       const result = await fetchPreviewAnalysis(
         textToAnalyze,
         draft.location,
         draft.imageUrls,
-        Boolean(draft.voiceBlob)
+        Boolean(draft.voiceBlob),
+        {
+          originalText: draft.originalText || textToAnalyze,
+          inputModality: draft.inputModality || (draft.voiceBlob ? 'voice' : 'text'),
+          language: draft.language || 'auto',
+          intakeState: draft.intakeState || null,
+        }
       );
 
-      setDraft((prev) => ({
-        ...prev,
+      updateDraft({
         aiAnalysis: result,
+        language: (result as any)?.understanding?.language || draft.language,
         selectedCategory: result.classification.category,
         selectedDepartment: result.classification.department,
         selectedPriority: result.priority.priority,
-      }));
+      });
 
       return result;
-    } catch (e) {
+    } catch (e: any) {
       console.error('AI Analysis failed:', e);
+      setAnalysisError(
+        e?.message || 'Unable to reach AI analysis backend. Your draft details are preserved — please retry.'
+      );
       return null;
     } finally {
       setIsAnalyzing(false);
@@ -162,11 +313,17 @@ export const ComplaintProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ? 'possible_duplicate'
           : 'none';
 
+      const claimedSession = await claimPendingGuestSession();
+
       const newComplaint = await createNewComplaint({
         userId: profile.id,
         citizenId: profile.id,
         description: draft.description || 'Civic grievance registered by citizen.',
-        originalText: draft.description,
+        originalText: draft.originalText || draft.description,
+        language: draft.language || draft.intakeState?.language || 'auto',
+        inputModality: draft.inputModality || (draft.voiceBlob ? 'voice' : 'text'),
+        intakeSessionId: claimedSession?.sessionId || draft.intakeSessionId || undefined,
+        intakeState: claimedSession?.extractedState || draft.intakeState || undefined,
         voiceUrl: draft.voiceUrl,
         voiceDuration: draft.voiceDuration,
         hasVoice: Boolean(draft.voiceBlob),
@@ -181,6 +338,12 @@ export const ComplaintProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         priorityScore: draft.aiAnalysis?.priority.score,
         priorityFactors: draft.aiAnalysis?.priority.factors,
       });
+
+      // Clear persisted pending draft only after confirmed backend registration
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      clearStoredIntakeSessions();
+      setPendingStep(null);
+      setPendingMode(null);
 
       // Immediately append new complaint to state so it is visible across the app
       setComplaints((prev) => [newComplaint, ...prev.filter((c) => c.id !== newComplaint.id)]);
@@ -465,7 +628,11 @@ export const ComplaintProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         draft,
         isLoading,
         isAnalyzing,
+        analysisError,
         isSubmitting,
+        pendingStep,
+        pendingMode,
+        setPendingNavigation,
         updateDraft,
         resetDraft,
         analyzeDraftAI,
@@ -494,7 +661,11 @@ export const useComplaints = (): ComplaintContextType => {
       draft: INITIAL_DRAFT,
       isLoading: false,
       isAnalyzing: false,
+      analysisError: null,
       isSubmitting: false,
+      pendingStep: null,
+      pendingMode: null,
+      setPendingNavigation: () => {},
       updateDraft: () => {},
       resetDraft: () => {},
       analyzeDraftAI: async () => null,

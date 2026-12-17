@@ -1,0 +1,80 @@
+{
+  "created_at_utc": "2026-12-16T15:20:21.165067+00:00",
+  "seed": 20261216,
+  "used_trained_model_predictions": false,
+  "human_annotation_completed": false,
+  "dravidian_codemix_pilot": {
+    "path": "data/external/annotation/dravidian_codemix_pilot.xlsx",
+    "sha256": "fd929aea12de0f37dc6719a563f1421b8a55750c2db4dd0955543bdfa9cf2891",
+    "sample_count": 120,
+    "by_original_filename": {
+      "tamil_sentiment_full_train.csv": 102,
+      "tamil_sentiment_full_dev.csv": 12,
+      "tamil_sentiment_full_test.csv": 6
+    },
+    "by_original_split": {
+      "train": 102,
+      "dev": 12,
+      "test": 6
+    },
+    "by_script_type": {
+      "latin_only": 76,
+      "tamil_unicode_only": 22,
+      "dual_script_tamil_and_latin": 22
+    },
+    "by_original_source_label": {
+      "Positive": 73,
+      "unknown_state": 16,
+      "Mixed_feelings": 12,
+      "Negative": 17,
+      "not-Tamil": 2
+    },
+    "overlap_with_local_sets": {
+      "language_id_train": 0,
+      "language_id_validation": 0,
+      "language_id_excluded": 0,
+      "frozen_intakeTrainingDataset": 0,
+      "frozen_intakeIndependentEvalSet": 0,
+      "smart_citizen_xlsx": 0
+    }
+  },
+  "bhasha_abhijnaanam_pilot": {
+    "path": "data/external/annotation/bhasha_abhijnaanam_pilot.xlsx",
+    "sha256": "e5fa837b8bedff82f7527ccb7986f0fa7ef0e2208dc0071700ad9d13873fe73d",
+    "native_count": 100,
+    "romanized_count": 100,
+    "native_by_source": {
+      "Dakshina": 75,
+      "Flores-200": 25
+    },
+    "native_by_script": {
+      "tamil_unicode_only": 90,
+      "dual_script_tamil_and_latin": 10
+    },
+    "romanized_by_source": {
+      "Dakshina": 100
+    },
+    "romanized_by_script": {
+      "latin_only": 98,
+      "dual_script_tamil_and_latin": 2
+    },
+    "romanized_short_le4_words": 15,
+    "parallel_pair_id_overlap_between_sheets": 0,
+    "overlap_native_with_local_sets": {
+      "language_id_train": 0,
+      "language_id_validation": 0,
+      "language_id_excluded": 0,
+      "frozen_intakeTrainingDataset": 0,
+      "frozen_intakeIndependentEvalSet": 0,
+      "smart_citizen_xlsx": 0
+    },
+    "overlap_romanized_with_local_sets": {
+      "language_id_train": 0,
+      "language_id_validation": 0,
+      "language_id_excluded": 0,
+      "frozen_intakeTrainingDataset": 0,
+      "frozen_intakeIndependentEvalSet": 0,
+      "smart_citizen_xlsx": 0
+    }
+  }
+}

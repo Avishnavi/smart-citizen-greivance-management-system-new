@@ -98,6 +98,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   const [playbackTime, setPlaybackTime] = useState<number>(0);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcriptionText, setTranscriptionText] = useState<string | null>(null);
+  const [speechLang, setSpeechLang] = useState<'en-IN' | 'ta-IN'>('en-IN');
 
   // Diagnostic state for dev testing
   const [diagnosticInfo, setDiagnosticInfo] = useState<{
@@ -246,7 +247,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
         const recognition = new SpeechRecognitionClass();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.lang = 'en-IN';
+        recognition.lang = speechLang;
 
         recognition.onresult = (event: any) => {
           let finalAccumulated = '';
@@ -564,15 +565,27 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
           </div>
         </div>
 
-        {audioUrl && !isRecording && (
-          <button
-            type="button"
-            onClick={discardRecording}
-            className="text-xs text-rose-600 hover:text-rose-700 flex items-center gap-1 font-bold hover:bg-rose-50 px-2.5 py-1.5 rounded-xl transition cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Discard</span>
-          </button>
+        {!isRecording && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSpeechLang((prev) => (prev === 'en-IN' ? 'ta-IN' : 'en-IN'))}
+              className="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-[11px] font-bold text-slate-700 cursor-pointer"
+              title="Switch voice recognition language"
+            >
+              {speechLang === 'en-IN' ? 'EN Mic' : 'தமிழ் Mic'}
+            </button>
+            {audioUrl && (
+              <button
+                type="button"
+                onClick={discardRecording}
+                className="text-xs text-rose-600 hover:text-rose-700 flex items-center gap-1 font-bold hover:bg-rose-50 px-2.5 py-1.5 rounded-xl transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Discard</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -615,7 +628,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
           <div className="text-xs text-slate-500 text-center sm:text-left space-y-0.5">
             <span className="font-semibold text-slate-700 block">Tap microphone to describe verbally</span>
-            <span className="text-[11px] text-slate-400">Supports English, Hindi, Tamil & regional dialects</span>
+            <span className="text-[11px] text-slate-400">Supports English & Tamil (en-IN / ta-IN) voice dictation</span>
           </div>
           <button
             type="button"

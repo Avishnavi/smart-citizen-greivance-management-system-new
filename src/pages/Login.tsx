@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { claimPendingGuestSession } from '../services/intakeService';
 import {
   Building2,
   Shield,
@@ -24,7 +25,13 @@ export const Login: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, isLoading: authLoading, login, registerCitizen, logout } = useAuth();
 
-  // If already authenticated, redirect to role-specific dashboard
+  const rawReturnTo = searchParams.get('returnTo');
+  const safeReturnTo =
+    rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')
+      ? rawReturnTo
+      : null;
+
+  // If already authenticated, redirect to role-specific dashboard (or safe returnTo for citizens)
   useEffect(() => {
     if (!authLoading && isAuthenticated && user) {
       if (user.role === 'central_admin' || user.role === 'admin') {
@@ -36,10 +43,10 @@ export const Login: React.FC = () => {
       ) {
         navigate('/officer', { replace: true });
       } else {
-        navigate('/', { replace: true });
+        navigate(safeReturnTo || '/', { replace: true });
       }
     }
-  }, [authLoading, isAuthenticated, user, navigate]);
+  }, [authLoading, isAuthenticated, user, navigate, safeReturnTo]);
 
   // Determine initial portal: 'citizen' vs 'staff'
   const paramRole = searchParams.get('role');
@@ -96,7 +103,8 @@ export const Login: React.FC = () => {
           ward: citizenWard.trim(),
           phone: citizenPhone.trim() || '+91 98401 23456',
         });
-        navigate('/');
+        await claimPendingGuestSession();
+        navigate(safeReturnTo || '/', { replace: true });
         return;
       }
 
@@ -111,7 +119,8 @@ export const Login: React.FC = () => {
         identifier: citizenIdentifier.trim(),
         secret: citizenPassword.trim(),
       });
-      navigate('/');
+      await claimPendingGuestSession();
+      navigate(safeReturnTo || '/', { replace: true });
     } catch (err: any) {
       setAuthError(err.message || 'Authentication failed. Please verify your credentials.');
     } finally {
@@ -293,6 +302,15 @@ export const Login: React.FC = () => {
                 <span>Department Staff & Admin</span>
               </button>
             </div>
+
+            {safeReturnTo === '/register' && portal === 'citizen' && (
+              <div className="p-3 mb-4 bg-sky-50 border border-sky-200 text-sky-900 text-xs rounded-xl flex items-center gap-2 font-medium">
+                <FileText className="w-4 h-4 text-sky-600 shrink-0" />
+                <span>
+                  Your complaint draft is preserved. Sign in or create a Citizen account to finish submitting your grievance.
+                </span>
+              </div>
+            )}
 
             {/* Error Notification Alert */}
             {authError && (

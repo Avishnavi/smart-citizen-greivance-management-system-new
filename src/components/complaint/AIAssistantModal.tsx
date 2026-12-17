@@ -1,12 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bot, Send, X, Sparkles, Check, RefreshCw } from 'lucide-react';
+import { Bot, Send, X, Sparkles, Check, RefreshCw, AlertCircle } from 'lucide-react';
 import type { ChatMessage } from '../../types';
-import { getAssistantResponse } from '../../services/aiService';
+import { useAuth } from '../../context/AuthContext';
+import {
+  getActiveIntakeSessionId,
+  getOrCreateIntakeSession,
+  sendIntakeMessage,
+  type IntakeExtractedState,
+} from '../../services/intakeService';
+
+export interface StructuredAssistantTransfer {
+  sessionId: string;
+  refinedDescription: string;
+  extractedState: IntakeExtractedState;
+}
 
 interface AIAssistantModalProps {
   isOpen: boolean;
   onClose: () => void;
   onApplyDescription: (refinedDescription: string) => void;
+  onApplyStructuredIntake?: (payload: StructuredAssistantTransfer) => void;
   initialText?: string;
 }
 
@@ -14,27 +27,72 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
   isOpen,
   onClose,
   onApplyDescription,
-  initialText = ''
+  onApplyStructuredIntake,
+  initialText = '',
 }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'm-1',
-      sender: 'assistant',
-      text: 'Hello! I am your Smart City AI Grievance Assistant 🤖. How can I help you formulate a clear civic complaint for the municipal corporation today?',
-      options: [
-        'Water on street',
-        'Large pothole on road',
-        'Streetlights not working',
-        'Garbage bin overflowing'
-      ],
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
-  ]);
+  const { isAuthenticated, user } = useAuth();
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputVal, setInputVal] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
   const [latestRefinedText, setLatestRefinedText] = useState<string>(initialText);
+  const [latestExtractedState, setLatestExtractedState] = useState<IntakeExtractedState | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialText.trim() && !inputVal.trim()) {
+      setInputVal(initialText.trim());
+    }
+    if (isAuthenticated && user?.role && user.role !== 'citizen') {
+      setSessionId(null);
+      setIsLoading(false);
+      setErrorText('Staff accounts cannot create citizen complaint intake sessions.');
+      return;
+    }
+
+    let mounted = true;
+
+    async function initModalSession() {
+      setIsLoading(true);
+      setErrorText(null);
+      try {
+        const session = await getOrCreateIntakeSession({
+          preferredLanguage: 'auto',
+          candidateSessionId: sessionId || getActiveIntakeSessionId(),
+        });
+
+        if (!mounted) return;
+        setSessionId(session.sessionId);
+        setLatestExtractedState(session.extractedState || null);
+        if (session.extractedState?.description) {
+          setLatestRefinedText(session.extractedState.description);
+        }
+        setMessages(
+          (session.messages || []).map((m) => ({
+            id: m.id,
+            sender: m.sender === 'citizen' ? 'user' : 'assistant',
+            text: m.text,
+            options: m.suggestedOptions,
+            timestamp: new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          }))
+        );
+      } catch (err: any) {
+        if (mounted) {
+          setErrorText(err?.message || 'Unable to connect to AI intake service.');
+        }
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    }
+
+    initModalSession();
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen, isAuthenticated, user?.role]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -43,8 +101,8 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
   if (!isOpen) return null;
 
   const handleSendMessage = async (textToSend?: string) => {
-    const text = textToSend || inputVal.trim();
-    if (!text || isLoading) return;
+    const text = (textToSend || inputVal).trim();
+    if (!text || isLoading || !sessionId) return;
 
     const userMsg: ChatMessage = {
       id: `usr-${Date.now()}`,
@@ -53,38 +111,53 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    const newHistory = [...messages, userMsg];
-    setMessages(newHistory);
-    setInputVal('');
+    setMessages((prev) => [...prev, userMsg]);
+    if (!textToSend) setInputVal('');
     setIsLoading(true);
+    setErrorText(null);
 
     try {
-      const response = await getAssistantResponse(newHistory, text);
+      const turn = await sendIntakeMessage({
+        sessionId,
+        message: text,
+        inputModality: textToSend ? 'chip' : 'text'
+      });
 
       const assistantMsg: ChatMessage = {
-        id: `asst-${Date.now()}`,
+        id: turn.assistantMessage.id,
         sender: 'assistant',
-        text: response.message,
-        options: response.suggestedOptions,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        text: turn.assistantMessage.text,
+        options: turn.assistantMessage.suggestedOptions,
+        timestamp: new Date(turn.assistantMessage.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
-
-      if (response.refinedDescription) {
-        setLatestRefinedText(response.refinedDescription);
+      if (turn.extractedState) {
+        setLatestExtractedState(turn.extractedState);
+      }
+      if (turn.extractedState?.description) {
+        setLatestRefinedText(turn.extractedState.description);
       } else {
         setLatestRefinedText(text);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setErrorText(e?.message || 'Failed to process message. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleApply = () => {
-    onApplyDescription(latestRefinedText || messages[messages.length - 1]?.text || '');
+    const finalDesc = latestRefinedText || messages[messages.length - 1]?.text || '';
+    if (onApplyStructuredIntake && sessionId && latestExtractedState) {
+      onApplyStructuredIntake({
+        sessionId,
+        refinedDescription: finalDesc,
+        extractedState: latestExtractedState,
+      });
+    } else {
+      onApplyDescription(finalDesc);
+    }
     onClose();
   };
 
@@ -122,7 +195,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
           <div className="p-2.5 bg-amber-50 border border-amber-200/70 rounded-xl text-[11px] text-amber-800 flex items-start gap-2">
             <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <span>
-              <strong>Note:</strong> This assistant helps describe your problem clearly. Final classification & priority will be evaluated during the AI Analysis step.
+              <strong>Note:</strong> This assistant extracts location, duration, impact, and multiple issues into your draft. {!isAuthenticated ? 'Guest drafts are isolated privately — sign in only when submitting.' : 'Final classification & routing are evaluated via the unified backend pipeline.'}
             </span>
           </div>
 
@@ -167,6 +240,13 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
               )}
             </div>
           ))}
+
+          {errorText && (
+            <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+              <span>{errorText}</span>
+            </div>
+          )}
 
           {isLoading && (
             <div className="flex items-center gap-2 text-xs text-slate-500 bg-white border border-slate-200 px-3 py-2 rounded-xl w-fit">

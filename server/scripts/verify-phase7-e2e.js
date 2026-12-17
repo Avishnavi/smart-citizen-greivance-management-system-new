@@ -29,6 +29,7 @@ const User = require('../models/User');
 const Notification = require('../models/Notification');
 const WorkflowEvent = require('../models/WorkflowEvent');
 const Resolution = require('../models/Resolution');
+const Escalation = require('../models/Escalation');
 
 async function runEndToEndVerification() {
   console.log('================================================================');
@@ -51,6 +52,7 @@ async function runEndToEndVerification() {
     messages: await ComplaintMessage.countDocuments(),
     notifications: await Notification.countDocuments(),
     events: await WorkflowEvent.countDocuments(),
+    escalations: await Escalation.countDocuments(),
   };
 
   console.log('📊 Initial MongoDB Atlas Document Counts:');
@@ -762,7 +764,15 @@ async function runEndToEndVerification() {
     });
     console.log(`   Deleted ${deletedResolutions.deletedCount} test resolutions.`);
 
-    // 6. Delete test complaints
+    // 6. Delete test escalations
+    if (createdComplaintIds.length > 0) {
+      const deletedEscalations = await Escalation.deleteMany({
+        complaintId: { $in: createdComplaintIds },
+      });
+      console.log(`   Deleted ${deletedEscalations.deletedCount} test escalations.`);
+    }
+
+    // 7. Delete test complaints
     if (createdComplaintIds.length > 0) {
       await Complaint.deleteMany({ complaintId: { $in: createdComplaintIds } });
       console.log(`   Deleted ${createdComplaintIds.length} test complaints.`);
@@ -775,6 +785,7 @@ async function runEndToEndVerification() {
       messages: await ComplaintMessage.countDocuments(),
       notifications: await Notification.countDocuments(),
       events: await WorkflowEvent.countDocuments(),
+      escalations: await Escalation.countDocuments(),
     };
 
     console.log('\n📊 Final MongoDB Atlas Document Counts:');
@@ -783,20 +794,22 @@ async function runEndToEndVerification() {
     console.log(`   Messages: ${finalCounts.messages} (Initial: ${initialCounts.messages})`);
     console.log(`   Notifications: ${finalCounts.notifications} (Initial: ${initialCounts.notifications})`);
     console.log(`   Workflow Events: ${finalCounts.events} (Initial: ${initialCounts.events})`);
+    console.log(`   Escalations: ${finalCounts.escalations} (Initial: ${initialCounts.escalations})`);
 
     const exactParity =
       finalCounts.complaints === initialCounts.complaints &&
       finalCounts.tasks === initialCounts.tasks &&
       finalCounts.messages === initialCounts.messages &&
       finalCounts.notifications === initialCounts.notifications &&
-      finalCounts.events === initialCounts.events;
+      finalCounts.events === initialCounts.events &&
+      finalCounts.escalations === initialCounts.escalations;
 
     record(
       'INTEGRITY',
       'INT.1',
       'Exact Database Parity Rollback: Zero orphan records, Atlas state preserved',
       exactParity,
-      `Exact count parity across all 5 audited collections: ${exactParity}`
+      `Exact count parity across all 6 audited collections: ${exactParity}`
     );
 
     testServer.close();

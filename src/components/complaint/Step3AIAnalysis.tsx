@@ -23,6 +23,7 @@ export const Step3AIAnalysis: React.FC<Step3AIAnalysisProps> = ({ onNext, onBack
   const {
     draft,
     isAnalyzing,
+    analysisError,
     analyzeDraftAI,
     updateDraft
   } = useComplaints();
@@ -30,15 +31,15 @@ export const Step3AIAnalysis: React.FC<Step3AIAnalysisProps> = ({ onNext, onBack
   const [hasRun, setHasRun] = useState(false);
 
   useEffect(() => {
-    if (!draft.aiAnalysis && !hasRun) {
+    if (!draft.aiAnalysis && !hasRun && !analysisError) {
       setHasRun(true);
       analyzeDraftAI();
     }
-  }, [draft.aiAnalysis, hasRun, analyzeDraftAI]);
+  }, [draft.aiAnalysis, hasRun, analysisError, analyzeDraftAI]);
 
   const analysis = draft.aiAnalysis;
 
-  if (isAnalyzing || !analysis) {
+  if (isAnalyzing) {
     return (
       <div className="bg-white rounded-3xl p-8 md:p-12 border border-slate-200 shadow-sm text-center space-y-6">
         <div className="relative inline-flex items-center justify-center">
@@ -64,24 +65,24 @@ export const Step3AIAnalysis: React.FC<Step3AIAnalysisProps> = ({ onNext, onBack
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2.5">
             <RefreshCw className="w-4 h-4 text-sky-600 animate-spin" />
             <div>
-              <span className="font-bold text-slate-800 block">XLM-RoBERTa Model</span>
-              <span className="text-[10px] text-slate-500">Grievance Category & Department</span>
+              <span className="font-bold text-slate-800 block">Language & Entity NLU</span>
+              <span className="text-[10px] text-slate-500">Unified Multilingual Extraction</span>
             </div>
           </div>
 
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2.5">
             <RefreshCw className="w-4 h-4 text-indigo-600 animate-spin" />
             <div>
-              <span className="font-bold text-slate-800 block">SBERT + Haversine</span>
-              <span className="text-[10px] text-slate-500">Semantic & Spatial Duplicate Check</span>
+              <span className="font-bold text-slate-800 block">Spatial Duplicate Check</span>
+              <span className="text-[10px] text-slate-500">Lexical + Haversine Matching</span>
             </div>
           </div>
 
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2.5">
             <RefreshCw className="w-4 h-4 text-amber-600 animate-spin" />
             <div>
-              <span className="font-bold text-slate-800 block">XGBoost Classifier</span>
-              <span className="text-[10px] text-slate-500">Hazard SLA Priority Scoring</span>
+              <span className="font-bold text-slate-800 block">Priority Scoring</span>
+              <span className="text-[10px] text-slate-500">Hazard & Urgency Signals</span>
             </div>
           </div>
 
@@ -89,8 +90,57 @@ export const Step3AIAnalysis: React.FC<Step3AIAnalysisProps> = ({ onNext, onBack
             <RefreshCw className="w-4 h-4 text-emerald-600 animate-spin" />
             <div>
               <span className="font-bold text-slate-800 block">Department Routing</span>
-              <span className="text-[10px] text-slate-500">Ward Officer Queue Assignment</span>
+              <span className="text-[10px] text-slate-500">Department Queue Mapping</span>
             </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!analysis) {
+    return (
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-rose-200 shadow-sm space-y-5">
+        <div className="space-y-2">
+          <span className="px-2.5 py-1 text-xs font-bold bg-rose-100 text-rose-800 rounded-lg inline-block">
+            Step 3 of 4 — Analysis Unavailable
+          </span>
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+            Could Not Reach AI Preview Service
+          </h2>
+          <p className="text-xs sm:text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-2xl p-3.5">
+            {analysisError ||
+              'The backend AI analysis endpoint did not respond. Your entered complaint description, location, and attachments remain preserved.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-2 transition cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => analyzeDraftAI()}
+              className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Retry AI Analysis</span>
+            </button>
+            <button
+              type="button"
+              onClick={onNext}
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition cursor-pointer"
+            >
+              <span>Review Without Preview</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>

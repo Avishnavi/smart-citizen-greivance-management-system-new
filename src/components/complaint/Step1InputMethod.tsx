@@ -22,7 +22,11 @@ export const Step1InputMethod: React.FC<Step1InputMethodProps> = ({ onNext }) =>
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    updateDraft({ description: e.target.value });
+    updateDraft({
+      description: e.target.value,
+      originalText: e.target.value,
+      inputModality: 'text',
+    });
     if (validationError) setValidationError(null);
   };
 
@@ -43,7 +47,9 @@ export const Step1InputMethod: React.FC<Step1InputMethodProps> = ({ onNext }) =>
     const cleanText = transcribedText.trim();
     if (!cleanText) return;
     updateDraft({
-      description: cleanText
+      description: cleanText,
+      originalText: cleanText,
+      inputModality: 'voice',
     });
     if (validationError) setValidationError(null);
   };
@@ -172,7 +178,13 @@ export const Step1InputMethod: React.FC<Step1InputMethodProps> = ({ onNext }) =>
               <button
                 key={idx}
                 type="button"
-                onClick={() => updateDraft({ description: tmpl.text })}
+                onClick={() =>
+                  updateDraft({
+                    description: tmpl.text,
+                    originalText: tmpl.text,
+                    inputModality: 'text',
+                  })
+                }
                 className="text-[11px] font-medium px-2 py-0.5 bg-slate-50 hover:bg-sky-50 hover:text-sky-700 hover:border-sky-200 border border-slate-200 rounded-lg text-slate-600 transition cursor-pointer"
               >
                 + {tmpl.title}
@@ -203,6 +215,40 @@ export const Step1InputMethod: React.FC<Step1InputMethodProps> = ({ onNext }) =>
           </div>
         )}
 
+        {/* Preserved AI Assistant Context Summary when transferred */}
+        {draft.intakeState && (
+          <div className="p-3.5 bg-sky-50/70 border border-sky-200 rounded-2xl text-xs text-sky-950 space-y-1.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="font-bold text-sky-900 inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+                Structured Assistant Details Preserved
+              </span>
+              {draft.intakeSessionId && (
+                <span className="text-[10px] font-mono text-sky-700 bg-white px-2 py-0.5 rounded border border-sky-200">
+                  Session: {draft.intakeSessionId}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-sky-800">
+              {draft.intakeState.language && (
+                <span><strong>Language:</strong> {draft.intakeState.language}</span>
+              )}
+              {draft.intakeState.duration && (
+                <span><strong>Duration:</strong> {draft.intakeState.duration}</span>
+              )}
+              {draft.intakeState.impact && (
+                <span><strong>Impact:</strong> {draft.intakeState.impact}</span>
+              )}
+              {draft.intakeState.location?.addressText && (
+                <span><strong>Extracted Location:</strong> {draft.intakeState.location.addressText}</span>
+              )}
+              {draft.intakeState.multiple_issues_detected && (
+                <span><strong>Multi-Issue Count:</strong> {draft.intakeState.issues_detected?.length || 0}</span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Bottom Proceed Action */}
         <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
           <button
@@ -221,7 +267,48 @@ export const Step1InputMethod: React.FC<Step1InputMethodProps> = ({ onNext }) =>
         onClose={() => setIsAIAssistantOpen(false)}
         initialText={draft.description}
         onApplyDescription={(text) => {
-          updateDraft({ description: text });
+          updateDraft({
+            description: text,
+            originalText: text,
+            inputModality: 'chat',
+          });
+          if (validationError) setValidationError(null);
+        }}
+        onApplyStructuredIntake={({ sessionId, refinedDescription, extractedState }) => {
+          const locAddr =
+            extractedState.location?.addressText ||
+            [
+              extractedState.location?.street,
+              extractedState.location?.landmark ? `Near ${extractedState.location.landmark}` : null,
+              extractedState.location?.area,
+            ]
+              .filter(Boolean)
+              .join(', ');
+
+          updateDraft({
+            description: refinedDescription,
+            originalText:
+              extractedState.originalMessages?.join(' | ') || refinedDescription,
+            language: extractedState.language || draft.language,
+            inputModality: 'chat',
+            intakeSessionId: sessionId,
+            intakeState: extractedState,
+            aiAnalysis: null,
+            location: {
+              ...draft.location,
+              address: locAddr || draft.location.address,
+              ward: extractedState.location?.ward || draft.location.ward,
+              landmark: extractedState.location?.landmark || draft.location.landmark,
+              latitude:
+                typeof extractedState.location?.latitude === 'number'
+                  ? extractedState.location.latitude
+                  : draft.location.latitude,
+              longitude:
+                typeof extractedState.location?.longitude === 'number'
+                  ? extractedState.location.longitude
+                  : draft.location.longitude,
+            },
+          });
           if (validationError) setValidationError(null);
         }}
       />

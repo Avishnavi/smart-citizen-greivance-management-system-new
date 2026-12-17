@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { CitizenProfile, UserRole, UserSession, Department } from '../types';
 import { fetchApi, getAuthToken, setAuthToken } from '../services/api';
+import {
+  clearStoredIntakeSessions,
+  EXPLICIT_LOGOUT_EVENT,
+} from '../services/intakeService';
 
 export const EMPTY_CITIZEN_PROFILE: CitizenProfile = {
   id: '',
@@ -304,6 +308,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthToken(null);
     localStorage.removeItem(SESSION_STORAGE_KEY);
     localStorage.removeItem(PROFILE_STORAGE_KEY);
+    localStorage.removeItem('smart_city_pending_complaint_draft_v1');
+    clearStoredIntakeSessions();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(EXPLICIT_LOGOUT_EVENT));
+    }
     setIsAuthenticated(false);
     setUser(null);
     setProfile(EMPTY_CITIZEN_PROFILE);

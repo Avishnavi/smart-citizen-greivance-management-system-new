@@ -1,0 +1,299 @@
+{
+  "dataset_name": "DravidianCodeMix (Tamil-English focus)",
+  "original_source": "https://github.com/bharathichezhiyan/DravidianCodeMix-Dataset",
+  "archival_doi_record": "https://zenodo.org/records/4750858",
+  "download_location": "data/external/raw/dravidian_codemix/",
+  "archive_file": "DravidianCodeMix-2020.zip",
+  "archive_sha256": "ec5c63e0a0f3122656680e46df6ed418849231a759758303efe0849441f1bd9c",
+  "licence": "CC BY 4.0 (per Zenodo record 4750858)",
+  "version_or_commit": "ee359bb86c4f1141a9eb8a4b5e6297bf9266d3ab",
+  "download_date_utc": "2026-12-16",
+  "granularity": "comment/sentence-level (YouTube comments)",
+  "relevant_fields": [
+    "comment_text (headerless CSV/TSV; column order varies by file)",
+    "sentiment_or_offensive_label"
+  ],
+  "tamil_files_summary": {
+    "tamil_sentiment_full.csv": {
+      "format": "tab_label_text",
+      "task": "sentiment",
+      "parsed_records": 44020,
+      "malformed_or_blank_lines": 141,
+      "exact_text_duplicates": 396,
+      "normalized_text_duplicates": 535,
+      "label_distribution": {
+        "Negative": 5228,
+        "Positive": 24873,
+        "Mixed_feelings": 4928,
+        "not-Tamil": 2087,
+        "unknown_state": 6904
+      },
+      "script_distribution": {
+        "latin_only": 35581,
+        "dual_script_tamil_and_latin": 1994,
+        "non_alphabetic_or_symbols": 69,
+        "tamil_unicode_only": 6376
+      }
+    },
+    "tamil_sentiment_full_train.csv": {
+      "format": "tab_text_label",
+      "task": "sentiment",
+      "parsed_records": 35220,
+      "malformed_or_blank_lines": 0,
+      "exact_text_duplicates": 269,
+      "normalized_text_duplicates": 365,
+      "label_distribution": {
+        "unknown_state": 5544,
+        "Positive": 19922,
+        "Mixed_feelings": 3907,
+        "not-Tamil": 1687,
+        "Negative": 4160
+      },
+      "script_distribution": {
+        "latin_only": 28510,
+        "dual_script_tamil_and_latin": 1545,
+        "tamil_unicode_only": 5110,
+        "non_alphabetic_or_symbols": 55
+      }
+    },
+    "tamil_sentiment_full_dev.csv": {
+      "format": "semi_text_label",
+      "task": "sentiment",
+      "parsed_records": 4398,
+      "malformed_or_blank_lines": 0,
+      "exact_text_duplicates": 6,
+      "normalized_text_duplicates": 9,
+      "label_distribution": {
+        "Positive": 2448,
+        "Negative": 521,
+        "Mixed_feelings": 511,
+        "unknown_state": 729,
+        "not-Tamil": 189
+      },
+      "script_distribution": {
+        "latin_only": 3531,
+        "tamil_unicode_only": 638,
+        "dual_script_tamil_and_latin": 226,
+        "non_alphabetic_or_symbols": 3
+      }
+    },
+    "tamil_sentiment_full_test.csv": {
+      "format": "semi_text_label",
+      "task": "sentiment",
+      "parsed_records": 4402,
+      "malformed_or_blank_lines": 0,
+      "exact_text_duplicates": 5,
+      "normalized_text_duplicates": 6,
+      "label_distribution": {
+        "Mixed_feelings": 510,
+        "unknown_state": 631,
+        "Positive": 2503,
+        "Negative": 547,
+        "not-Tamil": 211
+      },
+      "script_distribution": {
+        "tamil_unicode_only": 628,
+        "latin_only": 3540,
+        "dual_script_tamil_and_latin": 223,
+        "non_alphabetic_or_symbols": 11
+      }
+    },
+    "tamil_offensive_full.csv": {
+      "format": "tab_label_text",
+      "task": "offensive",
+      "parsed_records": 43919,
+      "malformed_or_blank_lines": 0,
+      "exact_text_duplicates": 400,
+      "normalized_text_duplicates": 532,
+      "label_distribution": {
+        "Offensive_Untargetede": 3630,
+        "Offensive_Targeted_Insult_Other": 590,
+        "Not_offensive": 31808,
+        "Offensive_Targeted_Insult_Individual": 2965,
+        "Offensive_Targeted_Insult_Group": 3140,
+        "not-Tamil": 1786
+      },
+      "script_distribution": {
+        "latin_only": 35492,
+        "dual_script_tamil_and_latin": 1986,
+        "tamil_unicode_only": 6373,
+        "non_alphabetic_or_symbols": 68
+      }
+    },
+    "tamil_offensive_full_train.csv": {
+      "format": "tab_text_label",
+      "task": "offensive",
+      "parsed_records": 35139,
+      "malformed_or_blank_lines": 0,
+      "exact_text_duplicates": 256,
+      "normalized_text_duplicates": 347,
+      "label_distribution": {
+        "Not_offensive": 25425,
+        "not-Tamil": 1454,
+        "Offensive_Targeted_Insult_Other": 454,
+        "Offensive_Targeted_Insult_Group": 2557,
+        "Offensive_Untargetede": 2906,
+        "Offensive_Targeted_Insult_Individual": 2343
+      },
+      "script_distribution": {
+        "latin_only": 28352,
+        "tamil_unicode_only": 5154,
+        "dual_script_tamil_and_latin": 1577,
+        "non_alphabetic_or_symbols": 56
+      }
+    },
+    "tamil_offensive_full_dev.csv": {
+      "format": "tab_text_label",
+      "task": "offensive",
+      "parsed_records": 4388,
+      "malformed_or_blank_lines": 0,
+      "exact_text_duplicates": 8,
+      "normalized_text_duplicates": 13,
+      "label_distribution": {
+        "Not_offensive": 3193,
+        "not-Tamil": 172,
+        "Offensive_Targeted_Insult_Group": 295,
+        "Offensive_Targeted_Insult_Individual": 307,
+        "Offensive_Untargetede": 356,
+        "Offensive_Targeted_Insult_Other": 65
+      },
+      "script_distribution": {
+        "latin_only": 3566,
+        "tamil_unicode_only": 618,
+        "dual_script_tamil_and_latin": 198,
+        "non_alphabetic_or_symbols": 6
+      }
+    },
+    "tamil_offensive_full_test.csv": {
+      "format": "tab_text_label",
+      "task": "offensive",
+      "parsed_records": 4392,
+      "malformed_or_blank_lines": 0,
+      "exact_text_duplicates": 9,
+      "normalized_text_duplicates": 13,
+      "label_distribution": {
+        "Not_offensive": 3190,
+        "not-Tamil": 160,
+        "Offensive_Untargetede": 368,
+        "Offensive_Targeted_Insult_Group": 288,
+        "Offensive_Targeted_Insult_Other": 71,
+        "Offensive_Targeted_Insult_Individual": 315
+      },
+      "script_distribution": {
+        "latin_only": 3574,
+        "tamil_unicode_only": 601,
+        "dual_script_tamil_and_latin": 211,
+        "non_alphabetic_or_symbols": 6
+      }
+    }
+  },
+  "other_language_files_in_zip": [
+    "kannada_offensive.csv",
+    "kannada_offensive_dev.csv",
+    "kannada_offensive_test.csv",
+    "kannada_offensive_train.csv",
+    "kannada_sentiment.csv",
+    "kannada_sentiment_dev.csv",
+    "kannada_sentiment_test.csv",
+    "kannada_sentiment_train.csv",
+    "mal_full_offensive.csv",
+    "mal_full_offensive_dev.csv",
+    "mal_full_offensive_test.csv",
+    "mal_full_offensive_train.csv",
+    "mal_full_sentiment.tsv",
+    "mal_full_sentiment_dev.csv",
+    "mal_full_sentiment_test.csv",
+    "mal_full_sentiment_train.csv"
+  ],
+  "tamil_corpus_totals": {
+    "sentiment_train_dev_test_total_rows": 44020,
+    "offensive_train_dev_test_total_rows": 43919,
+    "sentiment_unique_normalized_texts": 43485,
+    "offensive_unique_normalized_texts": 43387,
+    "overlap_sentiment_vs_offensive_normalized": 43373,
+    "combined_unique_normalized_tamil_comments": 43499,
+    "combined_unique_script_distribution": {
+      "latin_only": 35176,
+      "dual_script_tamil_and_latin": 1971,
+      "tamil_unicode_only": 6284,
+      "non_alphabetic_or_symbols": 67
+    },
+    "sentiment_cross_split_norm_overlap": {
+      "train_vs_dev_norm_overlap": 73,
+      "train_vs_test_norm_overlap": 73,
+      "dev_vs_test_norm_overlap": 14
+    }
+  },
+  "original_label_information": "Task labels are Sentiment Analysis (Positive, Negative, Mixed_feelings, unknown_state, not-Tamil) and Offensive Language Identification (Not_offensive, Offensive_Untargetede, Offensive_Targeted_Insult_*, not-Tamil). They are NOT 4-class LID labels and cannot be directly mapped to Tamil/English/Tanglish/Code-Mixed.",
+  "known_limitations": [
+    "Headerless files with inconsistent column order (label\\ttext vs text\\tlabel) and inconsistent delimiters (\\t vs ';').",
+    "High overlap between Sentiment and Offensive files (same underlying YouTube comment pool).",
+    "Contains duplicate/repeated comments within and across train/dev/test splits.",
+    "Social-media movie-trailer domain (not municipal civic grievances); requires human relabeling into 4 LID classes."
+  ],
+  "overlap_statistics": {
+    "language_id_train": {
+      "ref_count": 648,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "language_id_validation": {
+      "ref_count": 122,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "language_id_excluded": {
+      "ref_count": 22,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "frozen_intakeTrainingDataset": {
+      "ref_count": 14,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "frozen_intakeIndependentEvalSet": {
+      "ref_count": 18,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "smart_citizen_xlsx": {
+      "ref_count": 25,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    },
+    "bhasha_abhijnaanam_tamil": {
+      "ref_count": 10616,
+      "exact_count": 0,
+      "normalized_count": 0,
+      "near_duplicate_count": 0,
+      "exact_examples": [],
+      "normalized_examples": [],
+      "near_examples": []
+    }
+  }
+}

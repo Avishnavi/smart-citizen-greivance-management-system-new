@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0.0",
+  "phase": "Phase 3",
+  "source_datasets": {
+    "primary_source": {
+      "path": "Smart-citizen-greivance-management-system-main/server/data/intake500Dataset.json",
+      "sha256": "71d662e2ba84f863691657b2df4dcb61d10d1af2a2ceb94ab0e5cdfb9d781df7",
+      "conversations": 500,
+      "total_citizen_turns": 792,
+      "note": "intakePilot50Dataset.json (50 examples) is an exact subset of intake500Dataset.json and was not duplicated."
+    },
+    "frozen_eval_base14": {
+      "path": "Smart-citizen-greivance-management-system-main/server/data/intakeTrainingDataset.json",
+      "sha256": "c2c4cfae7cd5c549c1627d2284096082ea430f82f41cd4aa861b81f45302ce83",
+      "examples": 14,
+      "policy": "Frozen held-out reference only; never included in train or validation."
+    },
+    "frozen_eval_independent12": {
+      "path": "Smart-citizen-greivance-management-system-main/server/data/intakeIndependentEvalSet.json",
+      "sha256": "e4204f17d22c7097b25c205b8cc97b55ee4166925c745b03f46c7112667da365",
+      "examples": 12,
+      "policy": "Frozen held-out reference only; never included in train or validation."
+    }
+  },
+  "target_classes": [
+    "Tamil",
+    "English",
+    "Tanglish",
+    "Tamil-English (Code-Mixed)"
+  ],
+  "split_policy": {
+    "method": "conversation_id_grouped",
+    "mapping": {
+      "train_pilot->train": 50,
+      "train->train": 375,
+      "validation->validation": 75
+    },
+    "conversation_id_overlap_count": 0,
+    "conversation_id_overlap": [],
+    "independent_test_split_created": false,
+    "independent_test_split_note": "No language_id_test.jsonl was created because intake500Dataset.json contains only synthetic train_pilot/train/validation conversations and no trustworthy independent human-written test split exists yet."
+  },
+  "counts": {
+    "total_citizen_utterances_inspected": 792,
+    "included_total": 770,
+    "train_utterances": 648,
+    "validation_utterances": 122,
+    "excluded_utterances": 22,
+    "train_by_class": {
+      "English": 183,
+      "Tamil": 174,
+      "Tanglish": 156,
+      "Tamil-English (Code-Mixed)": 135
+    },
+    "validation_by_class": {
+      "Tanglish": 42,
+      "Tamil-English (Code-Mixed)": 38,
+      "English": 21,
+      "Tamil": 21
+    },
+    "excluded_by_reason": {
+      "standalone_location_reply_no_codemix_evidence": 3,
+      "conversation_label_mismatch_english_only_utterance": 15,
+      "within_split_exact_duplicate": 3,
+      "cross_split_exact_duplicate_with_train": 1
+    },
+    "excluded_by_conversation_language": {
+      "Tamil-English (Code-Mixed)": 18,
+      "English": 2,
+      "Tamil": 2
+    }
+  },
+  "integrity_checks": {
+    "synthetic_only": true,
+    "human_reviewed": false,
+    "frozen_benchmark_text_overlap_count": 0,
+    "cross_split_exact_text_overlap_count": 0,
+    "cross_split_near_duplicate_threshold": 0.9,
+    "cross_split_near_duplicate_count": 0,
+    "cross_split_near_duplicates": []
+  },
+  "artifacts": {
+    "train": "data/processed/language_id_train.jsonl",
+    "validation": "data/processed/language_id_validation.jsonl",
+    "excluded": "data/processed/language_id_excluded.jsonl",
+    "guidelines": "data/processed/language_id_annotation_guidelines.md"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "dataset_name": "AI4Bharat IndicVoices (Feasibility Check Only — NOT Downloaded)",
+  "original_source": "https://huggingface.co/datasets/ai4bharat/IndicVoices",
+  "download_location": null,
+  "downloaded": false,
+  "licence": "CC BY 4.0",
+  "version_or_commit": "c96f9088f138cf89d419da7e8e643e1f05c00a87",
+  "checked_date_utc": "2026-12-16",
+  "access_gating": "gated: auto (requires authenticated Hugging Face account & HF_TOKEN after accepting dataset terms)",
+  "tamil_config_stats": {
+    "train_rows": 422963,
+    "valid_rows": 5276,
+    "parquet_files_count": 120,
+    "total_tamil_parquet_gb": 46.38,
+    "unpacked_dataset_bytes": 59159737708
+  },
+  "relevant_fields": [
+    "text",
+    "verbatim",
+    "normalized",
+    "unsanitized_verbatim",
+    "unsanitized_normalized",
+    "scenario",
+    "task_name",
+    "duration",
+    "lang"
+  ],
+  "feasibility_notes": "Full Tamil config is 46.38 GB because Parquet files bundle audio arrays alongside transcripts. Feasible for text-LID / ASR-robustness evaluation ONLY via authenticated HF streaming or selective column-only sampling once HF_TOKEN terms are accepted by the user."
+}

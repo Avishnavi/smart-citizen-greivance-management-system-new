@@ -53,6 +53,33 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
   return <>{children}</>;
 };
 
+const CitizenOrGuestRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
+      </div>
+    );
+  }
+
+  if (isAuthenticated && user) {
+    if (user.role === 'central_admin' || user.role === 'admin') {
+      return <Navigate to="/admin" replace />;
+    }
+    if (
+      user.role === 'department_supervisor' ||
+      user.role === 'department_employee' ||
+      user.role === 'officer'
+    ) {
+      return <Navigate to="/officer" replace />;
+    }
+  }
+
+  return <>{children}</>;
+};
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -89,9 +116,9 @@ export const App: React.FC = () => {
                 <Route
                   path="register"
                   element={
-                    <ProtectedRoute allowedRoles={['citizen']}>
+                    <CitizenOrGuestRoute>
                       <RegisterComplaint />
-                    </ProtectedRoute>
+                    </CitizenOrGuestRoute>
                   }
                 />
                 <Route path="track" element={<TrackComplaint />} />

@@ -112,15 +112,33 @@ async function assessEscalationRisk(complaint) {
  */
 async function saveEscalation(complaint, assessment) {
   try {
-    // Upsert — update existing record or create new one
+    // Defense-in-depth: never overwrite a pre-existing orphaned escalation that predates this complaint
+    const existing = await Escalation.findOne({ complaintId: complaint.complaintId, taskId: null })
+      .select('createdAt')
+      .lean();
+    if (
+      existing &&
+      complaint.createdAt &&
+      new Date(existing.createdAt).getTime() < new Date(complaint.createdAt).getTime() - 60000
+    ) {
+      console.error(
+        `Refusing to overwrite pre-existing escalation for ${complaint.complaintId} (createdAt=${existing.createdAt}).`
+      );
+      return;
+    }
+
+    // Upsert — update ONLY the complaint-level record (taskId: null) so task-level escalations remain independent
     await Escalation.findOneAndUpdate(
-      { complaintId: complaint.complaintId },
+      { complaintId: complaint.complaintId, taskId: null },
       {
-        complaintId: complaint.complaintId,
-        complaintCategory: complaint.category,
-        ward: complaint.location?.ward,
-        ...assessment,
-        assessedAt: new Date(),
+        $set: {
+          complaintId: complaint.complaintId,
+          taskId: null,
+          complaintCategory: complaint.category,
+          ward: complaint.location?.ward,
+          ...assessment,
+          assessedAt: new Date(),
+        },
       },
       { upsert: true, new: true }
     );
